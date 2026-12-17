@@ -44,8 +44,8 @@ exports.handler = async (event) => {
             };
         }
 
-        // gemini-2.5-flash é bem mais rápido e evita timeout 504 no Netlify
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+        // gemini-2.0-flash é rápido, evita timeout 504 e resolve o erro 404
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
 
         const prompt = `Você é o sistema de visão computacional do app WAiNK. Analise a foto com atenção (mesmo em ângulo parcial, traseira, lateral, de longe, à noite ou com reflexo) e identifique o veículo real: marca, modelo exato/versão mais provável, ano estimado e categoria. Se houver um carro na foto, SEMPRE forneça o seu melhor palpite baseado em faróis, lanternas, grade, rodas, silhueta ou emblemas. Só retorne brand="Não identificado" se claramente NÃO houver nenhum veículo/carro na imagem. Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
 
