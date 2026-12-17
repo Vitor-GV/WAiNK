@@ -44,9 +44,10 @@ exports.handler = async (event) => {
             };
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        // gemini-2.5-flash é bem mais rápido e evita timeout 504 no Netlify
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
-        const prompt = `Você é o sistema de visão computacional do app WAiNK. Analise a foto e identifique o veículo real (marca, modelo exato/versão provável, ano estimado e categoria). Se não houver um carro visível ou estiver muito difícil identificar, retorne o objeto com brand="Não identificado" e model="Aponte para um veículo". Retorne preço médio de mercado no Brasil em Reais (apenas números inteiros) e ficha técnica realista em português.`;
+        const prompt = `Você é o sistema de visão computacional do app WAiNK. Analise a foto com atenção (mesmo em ângulo parcial, traseira, lateral, de longe, à noite ou com reflexo) e identifique o veículo real: marca, modelo exato/versão mais provável, ano estimado e categoria. Se houver um carro na foto, SEMPRE forneça o seu melhor palpite baseado em faróis, lanternas, grade, rodas, silhueta ou emblemas. Só retorne brand="Não identificado" se claramente NÃO houver nenhum veículo/carro na imagem. Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
 
         const payload = {
             contents: [
@@ -64,6 +65,7 @@ exports.handler = async (event) => {
                 }
             ],
             generationConfig: {
+                temperature: 0.2,
                 responseMimeType: 'application/json',
                 responseSchema: {
                     type: 'OBJECT',
