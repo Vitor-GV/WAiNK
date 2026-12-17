@@ -92,7 +92,7 @@
         <!-- ================= TELA DE INICIALIZAÇÃO (SPLASH) ================= -->
         <div id="splash-screen" class="absolute inset-0 z-50 bg-vice-dark flex flex-col items-center justify-between py-16 px-8 transition-opacity duration-500">
             <div class="w-full flex justify-end">
-                <span class="text-[10px] font-mono text-vice-cyan/70 tracking-widest uppercase">v6.5 AutoScan</span>
+                <span class="text-[10px] font-mono text-vice-cyan/70 tracking-widest uppercase">v1.6 AutoScan</span>
             </div>
 
             <!-- Logo WAiNK (baseado na imagem enviada) -->
@@ -145,7 +145,7 @@
                 </div>
                 <div>
                     <h1 class="text-base font-extrabold tracking-wider leading-none bg-gradient-to-r from-white via-cyan-100 to-vice-cyan bg-clip-text text-transparent">WAiNK</h1>
-                    <span class="text-[10px] font-mono text-vice-cyan/80 tracking-widest uppercase">v6.5 AutoScan</span>
+                    <span class="text-[10px] font-mono text-vice-cyan/80 tracking-widest uppercase">v1.6 AutoScan</span>
                 </div>
             </div>
 
@@ -1451,6 +1451,7 @@
         let currentFacingMode = 'environment';
         let isScanning = false;
         let selectedVehicle = null;
+        let currentDisplayedVehicle = null;
         let scanHistory = JSON.parse(localStorage.getItem('waink_history') || '[]');
         let audioCtx = null;
 
@@ -1838,6 +1839,7 @@
         }
 
         function renderResultCard(v) {
+            currentDisplayedVehicle = v;
             const container = document.getElementById('scan-result-container');
             const isTracked = v.tracker.active;
             const statusBg = isTracked
@@ -1852,13 +1854,35 @@
                 <div class="rounded-3xl bg-vice-card border border-white/10 overflow-hidden shadow-2xl">
                     <!-- Cabeçalho do Veículo -->
                     <div class="p-4 border-b border-white/5 flex items-start justify-between gap-2">
-                        <div>
+                        <div class="min-w-0">
                             <div class="flex items-center gap-2 mb-1">
                                 <span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-mono text-vice-cyan uppercase">${v.category}</span>
                                 <span class="px-2 py-0.5 rounded-md bg-black/50 border border-white/10 text-[10px] font-mono text-white tracking-widest">${v.plate}</span>
                             </div>
                             <h3 class="text-xl font-extrabold text-white leading-tight">${v.brand} ${v.model}</h3>
                             <p class="text-xs text-slate-400 mt-0.5">Ano/Modelo ${v.year}</p>
+                        </div>
+                        <button onclick="toggleCorrectionForm()" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-vice-cyan flex items-center gap-1 transition active:scale-95">
+                            <i class="ph-bold ph-pencil-simple"></i>
+                            <span>Corrigir</span>
+                        </button>
+                    </div>
+
+                    <!-- Formulário rápido de correção (busca ficha técnica real pela IA) -->
+                    <div id="correction-form" class="hidden mx-4 mt-3 p-3.5 rounded-2xl bg-black/50 border border-vice-cyan/30 flex-col gap-2.5">
+                        <p class="text-[11px] font-mono text-vice-cyan uppercase tracking-wider">Corrigir identificação</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="corr-brand" type="text" value="${v.brand}" placeholder="Marca" class="px-3 py-2 rounded-xl bg-vice-card border border-white/10 text-xs text-white focus:outline-none focus:border-vice-cyan/60" />
+                            <input id="corr-year" type="number" value="${v.year}" placeholder="Ano" class="px-3 py-2 rounded-xl bg-vice-card border border-white/10 text-xs text-white focus:outline-none focus:border-vice-cyan/60" />
+                        </div>
+                        <input id="corr-model" type="text" value="${v.model}" placeholder="Modelo / Versão" class="w-full px-3 py-2 rounded-xl bg-vice-card border border-white/10 text-xs text-white focus:outline-none focus:border-vice-cyan/60" />
+                        <div class="flex items-center gap-2 pt-1">
+                            <button id="btn-save-correction" onclick="saveCorrection()" class="flex-1 py-2 rounded-xl bg-vice-cyan/20 hover:bg-vice-cyan/30 border border-vice-cyan/40 text-vice-cyan text-xs font-bold transition active:scale-95">
+                                Salvar e Atualizar Ficha
+                            </button>
+                            <button onclick="toggleCorrectionForm()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold transition">
+                                Cancelar
+                            </button>
                         </div>
                     </div>
 
@@ -1910,6 +1934,81 @@
             `;
             container.classList.remove('hidden');
             container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function toggleCorrectionForm() {
+            const form = document.getElementById('correction-form');
+            if (!form) return;
+            form.classList.toggle('hidden');
+            form.classList.toggle('flex');
+        }
+
+        async function saveCorrection() {
+            if (!currentDisplayedVehicle) return;
+            const brand = (document.getElementById('corr-brand')?.value || '').trim();
+            const model = (document.getElementById('corr-model')?.value || '').trim();
+            const year = parseInt(document.getElementById('corr-year')?.value, 10) || currentDisplayedVehicle.year;
+
+            if (!brand || !model) {
+                showToast('Informe a marca e o modelo corretos.', 'ph-warning', 'text-amber-400');
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-correction');
+            const originalText = btn ? btn.textContent : 'Salvar e Atualizar Ficha';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Buscando ficha técnica...';
+            }
+
+            const oldId = currentDisplayedVehicle.id;
+            const newQuery = `${brand} ${model} ${year}`;
+
+            try {
+                const response = await fetch('/.netlify/functions/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: newQuery })
+                });
+
+                if (!response.ok) throw new Error(`HTTP_${response.status}`);
+                const parsed = await response.json();
+
+                const updated = {
+                    ...currentDisplayedVehicle,
+                    id: `ai-${parsed.brand || brand}-${parsed.model || model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                    brand: parsed.brand || brand,
+                    model: parsed.model || model,
+                    year: parsed.year || year,
+                    category: parsed.category || currentDisplayedVehicle.category,
+                    priceAvg: parsed.priceAvg || currentDisplayedVehicle.priceAvg,
+                    priceMin: parsed.priceMin || currentDisplayedVehicle.priceMin,
+                    priceMax: parsed.priceMax || currentDisplayedVehicle.priceMax,
+                    priceTrend: parsed.priceTrend || currentDisplayedVehicle.priceTrend,
+                    specs: parsed.specs || currentDisplayedVehicle.specs
+                };
+
+                scanHistory = scanHistory.filter(item => item.id !== oldId);
+                renderResultCard(updated);
+                await saveToHistory(updated);
+                showToast('Ficha técnica atualizada com sucesso!', 'ph-check-circle', 'text-emerald-400');
+                playTone(880, 0.1, 'triangle', 0.06);
+            } catch (err) {
+                const fallback = {
+                    ...currentDisplayedVehicle,
+                    brand,
+                    model,
+                    year
+                };
+                renderResultCard(fallback);
+                await saveToHistory(fallback);
+                showToast('Nome atualizado (não foi possível buscar nova ficha).', 'ph-warning', 'text-amber-400');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                }
+            }
         }
 
         function renderSpecTile(label, value, icon) {
