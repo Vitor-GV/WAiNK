@@ -38,7 +38,7 @@ exports.handler = async (event) => {
             };
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`;
 
         const prompt = isTextLookup
             ? `Você é o sistema automotivo do app WAiNK. Retorne a ficha técnica realista em português e o preço médio de mercado no Brasil (em Reais, números inteiros) para o seguinte veículo: "${query.trim()}". Use exatamente a marca, modelo e ano informados.`
@@ -98,14 +98,31 @@ exports.handler = async (event) => {
             }
         };
 
-        const response = await fetch(apiUrl, {
+        let response = await fetch(apiUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
 
+        // Se der 429 (limite por minuto), aguarda 1.5s e tenta mais uma vez
+        if (response.status === 429) {
+            await new Promise((r) => setTimeout(r, 1500));
+            response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+        }
+
         if (!response.ok) {
             const errText = await response.text();
+            if (response.status === 429) {
+                return {
+                    statusCode: 429,
+                    headers,
+                    body: JSON.stringify({ error: 'Limite da API atingido (429). Aguarde 1 minuto e tente novamente.', details: errText })
+                };
+            }
             return {
                 statusCode: response.status,
                 headers,
