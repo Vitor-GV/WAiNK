@@ -1,3 +1,4 @@
+```javascript
 /**
  * Netlify Function: analyze.js
  * Recebe a imagem em base64 do frontend (WAiNK), consulta a API do Gemini
@@ -44,9 +45,9 @@ exports.handler = async (event) => {
             };
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-        const prompt = `Você é o sistema de visão computacional do app WAiNK. Analise a foto com atenção (mesmo em ângulo parcial, traseira, lateral, de longe, à noite ou com reflexo) e identifique o veículo real: marca, modelo exato/versão mais provável, ano estimado e categoria. Se houver um carro na foto, SEMPRE forneça o seu melhor palpite baseado em faróis, lanternas, grade, rodas, silhueta ou emblemas. Só retorne brand="Não identificado" se claramente NÃO houver nenhum veículo/carro na imagem. Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
+        const prompt = `Você é o sistema de visão computacional do app WAiNK. Identifique o veículo real na foto (marca, modelo exato/versão, ano estimado, categoria). Se não houver um carro na foto ou não for possível identificar, retorne brand="Não identificado". Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
 
         const payload = {
             contents: [
@@ -136,3 +137,4 @@ exports.handler = async (event) => {
         };
     }
 };
+```
