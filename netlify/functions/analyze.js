@@ -46,8 +46,8 @@ exports.handler = async (event) => {
         ];
 
         const prompt = isTextLookup
-            ? `Você é o sistema automotivo do app WAiNK. Retorne a ficha técnica realista em português e o preço médio de mercado no Brasil (em Reais, números inteiros) para o seguinte veículo: "${query.trim()}". Use exatamente a marca, modelo e ano informados.`
-            : `Você é o sistema de visão computacional do app WAiNK. Identifique o veículo real na foto (marca, modelo exato/versão, ano estimado, categoria). Se não houver um carro na foto ou não for possível identificar, retorne brand="Não identificado". Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
+            ? `Você é o sistema automotivo do app WAiNK. Retorne a ficha técnica realista em português e o preço médio de mercado no Brasil (em Reais, números inteiros) para o seguinte veículo (carro ou moto): "${query.trim()}". Use exatamente a marca, modelo e ano informados.`
+            : `Você é o sistema de visão computacional do app WAiNK. Identifique o veículo real na foto (carro ou moto: marca, modelo exato/versão, ano estimado, categoria). Se não houver um veículo (carro ou moto) na foto ou não for possível identificar, retorne brand="Não identificado". Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
 
         const parts = isTextLookup
             ? [{ text: prompt }]
