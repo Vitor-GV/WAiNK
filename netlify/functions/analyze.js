@@ -23,29 +23,28 @@ exports.handler = async (event) => {
             headers,
             body: JSON.stringify({ error: 'Método não permitido. Use POST.' })
         };
-        // Descobre automaticamente o modelo Flash ativo na sua chave (evita erro 404)
-        let modelName = 'gemini-1.5-flash';
-        try {
-            const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-            if (listRes.ok) {
-                const listData = await listRes.json();
-                const available = (listData.models || [])
-                    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-                    .map(m => m.name.replace(/^models\//, ''));
+    }
 
-                const preferred = available.find(n => n.includes('2.5-flash') && !n.includes('lite'))
-                    || available.find(n => n.includes('2.0-flash') && !n.includes('lite'))
-                    || available.find(n => n.includes('1.5-flash'))
-                    || available.find(n => n.includes('flash'))
-                    || available[0];
-
-                if (preferred) modelName = preferred;
-            }
-        } catch (_) {
-            // Se falhar ao listar, segue com o padrão acima
+    try {
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (!apiKey) {
+            return {
+                statusCode: 500,
+                headers,
+                body: JSON.stringify({ error: 'GEMINI_API_KEY não configurada no Netlify.' })
+            };
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const { mimeType, base64Image } = JSON.parse(event.body || '{}');
+        if (!mimeType || !base64Image) {
+            return {
+                statusCode: 400,
+                headers,
+                body: JSON.stringify({ error: 'Imagem ausente ou inválida.' })
+            };
+        }
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
 
         const prompt = `Você é o sistema de visão computacional do app WAiNK. Analise a foto com atenção (mesmo em ângulo parcial, traseira, lateral, de longe, à noite ou com reflexo) e identifique o veículo real: marca, modelo exato/versão mais provável, ano estimado e categoria. Se houver um carro na foto, SEMPRE forneça o seu melhor palpite baseado em faróis, lanternas, grade, rodas, silhueta ou emblemas. Só retorne brand="Não identificado" se claramente NÃO houver nenhum veículo/carro na imagem. Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
 
