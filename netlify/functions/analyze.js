@@ -27,40 +27,40 @@ exports.handler = async (event) => {
 
     try {
         const apiKey = process.env.GEMINI_API_KEY;
-        if (!apiKey) {
-            return {
-                statusCode: 500,
-                headers,
-                body: JSON.stringify({ error: 'GEMINI_API_KEY não configurada no Netlify.' })
-            };
-        }
+        const { mimeType, base64Image, query } = JSON.parse(event.body || '{}');
+        const isTextLookup = typeof query === 'string' && query.trim().length > 0;
 
-        const { mimeType, base64Image } = JSON.parse(event.body || '{}');
-        if (!mimeType || !base64Image) {
+        if (!isTextLookup && (!mimeType || !base64Image)) {
             return {
                 statusCode: 400,
                 headers,
-                body: JSON.stringify({ error: 'Imagem ausente ou inválida.' })
+                body: JSON.stringify({ error: 'Imagem ou nome do veículo ausente.' })
             };
         }
 
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
-        const prompt = `Você é o sistema de visão computacional do app WAiNK. Identifique o veículo real na foto (marca, modelo exato/versão, ano estimado, categoria). Se não houver um carro na foto ou não for possível identificar, retorne brand="Não identificado". Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
+        const prompt = isTextLookup
+            ? `Você é o sistema automotivo do app WAiNK. Retorne a ficha técnica realista em português e o preço médio de mercado no Brasil (em Reais, números inteiros) para o seguinte veículo: "${query.trim()}". Use exatamente a marca, modelo e ano informados.`
+            : `Você é o sistema de visão computacional do app WAiNK. Identifique o veículo real na foto (marca, modelo exato/versão, ano estimado, categoria). Se não houver um carro na foto ou não for possível identificar, retorne brand="Não identificado". Retorne preço médio de mercado no Brasil em Reais (números inteiros) e ficha técnica realista em português.`;
+
+        const parts = isTextLookup
+            ? [{ text: prompt }]
+            : [
+                { text: prompt },
+                {
+                    inlineData: {
+                        mimeType,
+                        data: base64Image
+                    }
+                }
+            ];
 
         const payload = {
             contents: [
                 {
                     role: 'user',
-                    parts: [
-                        { text: prompt },
-                        {
-                            inlineData: {
-                                mimeType,
-                                data: base64Image
-                            }
-                        }
-                    ]
+                    parts
                 }
             ],
             generationConfig: {
