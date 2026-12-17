@@ -92,7 +92,7 @@
         <!-- ================= TELA DE INICIALIZAÇÃO (SPLASH) ================= -->
         <div id="splash-screen" class="absolute inset-0 z-50 bg-vice-dark flex flex-col items-center justify-between py-16 px-8 transition-opacity duration-500">
             <div class="w-full flex justify-end">
-                <span class="text-[10px] font-mono text-vice-cyan/70 tracking-widest uppercase">v6.4 AutoScan</span>
+                <span class="text-[10px] font-mono text-vice-cyan/70 tracking-widest uppercase">v6.5 AutoScan</span>
             </div>
 
             <!-- Logo WAiNK (baseado na imagem enviada) -->
@@ -145,7 +145,7 @@
                 </div>
                 <div>
                     <h1 class="text-base font-extrabold tracking-wider leading-none bg-gradient-to-r from-white via-cyan-100 to-vice-cyan bg-clip-text text-transparent">WAiNK</h1>
-                    <span class="text-[10px] font-mono text-vice-cyan/80 tracking-widest uppercase">v6.4 AutoScan</span>
+                    <span class="text-[10px] font-mono text-vice-cyan/80 tracking-widest uppercase">v6.5 AutoScan</span>
                 </div>
             </div>
 
@@ -2057,25 +2057,39 @@
                 return;
             }
             list.innerHTML = scanHistory.map((h, idx) => `
-                <button onclick="openFromHistory(${idx})" class="w-full text-left p-2.5 rounded-2xl bg-vice-card hover:bg-white/[0.06] border border-white/5 flex items-center justify-between gap-3 transition">
-                    <div class="flex items-center gap-3 min-w-0">
-                        ${h.image
-                            ? `<img src="${h.image}" alt="${h.model}" class="w-14 h-12 rounded-xl object-cover border border-white/10 shrink-0" />`
-                            : `<div class="w-14 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0"><i class="ph-duotone ph-car text-xl text-slate-500"></i></div>`
-                        }
-                        <div class="min-w-0">
-                            <p class="text-sm font-bold text-white truncate">${h.brand} ${h.model}</p>
-                            <p class="text-[11px] font-mono text-slate-400">${h.plate} • ${h.time}</p>
+                <div class="w-full p-2.5 rounded-2xl bg-vice-card hover:bg-white/[0.06] border border-white/5 flex items-center justify-between gap-2 transition">
+                    <button onclick="openFromHistory(${idx})" class="flex-1 min-w-0 flex items-center justify-between gap-3 text-left">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${h.image
+                                ? `<img src="${h.image}" alt="${h.model}" class="w-14 h-12 rounded-xl object-cover border border-white/10 shrink-0" />`
+                                : `<div class="w-14 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0"><i class="ph-duotone ph-car text-xl text-slate-500"></i></div>`
+                            }
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-white truncate">${h.brand} ${h.model}</p>
+                                <p class="text-[11px] font-mono text-slate-400">${h.plate} • ${h.time}</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="text-right shrink-0">
-                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${h.tracked ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">
-                            ${h.tracked ? 'RASTREADOR' : 'LIMPO'}
-                        </span>
-                        <p class="text-[11px] font-mono text-slate-300 mt-1">${formatBRL(h.priceAvg)}</p>
-                    </div>
-                </button>
+                        <div class="text-right shrink-0">
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${h.tracked ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">
+                                ${h.tracked ? 'RASTREADOR' : 'LIMPO'}
+                            </span>
+                            <p class="text-[11px] font-mono text-slate-300 mt-1">${formatBRL(h.priceAvg)}</p>
+                        </div>
+                    </button>
+                    <button onclick="deleteHistoryItem(event, ${idx})" class="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/20 text-rose-400 transition active:scale-95 shrink-0" title="Remover do histórico">
+                        <i class="ph-bold ph-trash text-sm"></i>
+                    </button>
+                </div>
             `).join('');
+        }
+
+        function deleteHistoryItem(event, index) {
+            event.stopPropagation();
+            scanHistory.splice(index, 1);
+            localStorage.setItem('waink_history', JSON.stringify(scanHistory));
+            renderHistory();
+            playTone(360, 0.06, 'sine', 0.04);
+            showToast('Item removido do histórico');
         }
 
         function openFromHistory(index) {
