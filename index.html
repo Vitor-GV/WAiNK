@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WAiNK — Scanner de Veículos</title>
+    <!-- Configuração PWA / App Instalável -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="theme-color" content="#09090F">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="WAiNK">
+    <meta name="mobile-web-app-capable" content="yes">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonte Inter e JetBrains Mono para visual tech/HUD -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Ícones Phosphor -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        vice: {
+                            pink: '#FF2E93',
+                            cyan: '#00F0FF',
+                            purple: '#8A2BE2',
+                            dark: '#09090F',
+                            card: '#13131F',
+                        }
+                    },
+                    animation: {
+                        'scan-line': 'scanLine 2.2s linear infinite',
+                        'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-up': 'fadeUp 0.35s ease-out forwards',
+                        'spin-slow': 'spin 8s linear infinite',
+                    },
+                    keyframes: {
+                        scanLine: {
+                            '0%': { top: '0%', opacity: '0' },
+                            '10%': { opacity: '1' },
+                            '90%': { opacity: '1' },
+                            '100%': { top: '100%', opacity: '0' },
+                        },
+                        fadeUp: {
+                            '0%': { opacity: '0', transform: 'translateY(14px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Oculta barras de rolagem mantendo funcionalidade */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Grid sutil de fundo estilo radar */
+        .hud-grid {
+            background-image:
+                linear-gradient(to right, rgba(0, 240, 255, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 240, 255, 0.06) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+        /* Gradiente do ícone oficial do WAiNK */
+        .waink-logo-bg {
+            background: linear-gradient(135deg, #27d3e3 0%, #3b7be0 38%, #8b4ae2 68%, #f43b94 100%);
+        }
+    </style>
+</head>
+<body class="bg-[#050508] text-slate-100 min-h-screen flex items-center justify-center sm:p-4 font-sans selection:bg-vice-pink selection:text-white">
+
+    <!-- Container Mobile-First estilo Smartphone -->
+    <div id="app-shell" class="relative w-full sm:max-w-[430px] h-[100dvh] sm:h-[850px] bg-vice-dark sm:rounded-[38px] sm:border-[6px] sm:border-slate-800 shadow-[0_0_60px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col">
+
+        <!-- ================= TELA DE INICIALIZAÇÃO (SPLASH) ================= -->
+        <div id="splash-screen" class="absolute inset-0 z-50 bg-vice-dark flex flex-col items-center justify-between py-16 px-8 transition-opacity duration-500">
+            <div class="w-full flex justify-end">
+                <span class="text-[10px] font-mono text-vice-cyan/70 tracking-widest uppercase">v6.4 AutoScan</span>
+            </div>
+
+            <!-- Logo WAiNK (baseado na imagem enviada) -->
+            <div class="flex flex-col items-center text-center">
+                <div class="relative mb-7">
+                    <!-- Glow ambiente atrás do ícone -->
+                    <div class="absolute -inset-4 rounded-[38px] waink-logo-bg opacity-35 blur-2xl animate-pulse"></div>
+                    <!-- Ícone arredondado com a flor de 6 pétalas -->
+                    <div class="relative w-28 h-28 rounded-[30px] waink-logo-bg shadow-[0_18px_45px_rgba(244,59,148,0.35)] flex items-center justify-center p-5 border border-white/20">
+                        <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_12px_rgba(0,0,0,0.2)] animate-spin-slow" fill="white" aria-label="Logo WAiNK">
+                            <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(0 50 50)" />
+                            <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(60 50 50)" />
+                            <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(120 50 50)" />
+                            <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(180 50 50)" />
+                            <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(240 50 50)" />
+                            <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(300 50 50)" />
+                        </svg>
+                    </div>
+                </div>
+
+                <h2 class="text-3xl font-extrabold tracking-widest bg-gradient-to-r from-[#27d3e3] via-white to-[#f43b94] bg-clip-text text-transparent">
+                    WAiNK
+                </h2>
+                <p class="text-xs font-mono text-slate-400 tracking-wider uppercase mt-2">
+                    Scanner &amp; Rastreador Automotivo
+                </p>
+            </div>
+
+            <!-- Barra de carregamento -->
+            <div class="w-full max-w-[230px] flex flex-col items-center gap-3">
+                <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                    <div id="splash-progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#27d3e3] via-[#8b4ae2] to-[#f43b94] transition-all duration-300 ease-out"></div>
+                </div>
+                <p id="splash-status-text" class="text-[11px] font-mono text-slate-400">Inicializando sensores...</p>
+            </div>
+        </div>
+
+        <!-- Barra de Status Superior -->
+        <header class="z-30 flex items-center justify-between px-5 pt-4 pb-3 bg-vice-dark/80 backdrop-blur-md border-b border-white/5 shrink-0">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-xl waink-logo-bg flex items-center justify-center p-1.5 shadow-[0_0_15px_rgba(244,59,148,0.35)] border border-white/15">
+                    <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-sm" fill="white" aria-label="Logo WAiNK">
+                        <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(0 50 50)" />
+                        <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(60 50 50)" />
+                        <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(120 50 50)" />
+                        <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(180 50 50)" />
+                        <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(240 50 50)" />
+                        <ellipse cx="50" cy="24" rx="7.5" ry="20" transform="rotate(300 50 50)" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-extrabold tracking-wider leading-none bg-gradient-to-r from-white via-cyan-100 to-vice-cyan bg-clip-text text-transparent">WAiNK</h1>
+                    <span class="text-[10px] font-mono text-vice-cyan/80 tracking-widest uppercase">v6.4 AutoScan</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Botão de Som -->
+                <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition active:scale-95" title="Ativar/Desativar Som">
+                    <i id="icon-sound" class="ph-fill ph-speaker-high text-base"></i>
+                </button>
+                <!-- Status da Rede -->
+                <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="text-[10px] font-mono font-semibold text-emerald-400">ONLINE</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Área Principal de Conteúdo -->
+        <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar relative">
+
+            <!-- ================= ABA 1: SCANNER ================= -->
+            <section id="tab-scanner" class="p-4 flex flex-col gap-4 min-h-full">
+
+                <!-- Visor do Scanner / Câmera -->
+                <div id="scanner-viewport" class="relative w-full aspect-[4/3] rounded-3xl overflow-hidden bg-slate-950 border border-white/10 shadow-2xl hud-grid flex items-center justify-center">
+                    <!-- Vídeo da câmera ao vivo (oculto até ativar) -->
+                    <video id="camera-video" autoplay playsinline webkit-playsinline muted class="absolute inset-0 w-full h-full object-cover hidden"></video>
+                    <!-- Canvas oculto para capturar o frame real da câmera -->
+                    <canvas id="capture-canvas" class="hidden"></canvas>
+
+                    <!-- Imagem carregada pelo usuário ou do carro simulado -->
+                    <img id="preview-image" src="" alt="Preview do Veículo" class="absolute inset-0 w-full h-full object-cover hidden" />
+
+                    <!-- Placeholder inicial quando câmera e imagem estão inativas -->
+                    <div id="viewport-placeholder" class="z-10 flex flex-col items-center justify-center text-center px-6">
+                        <div class="w-14 h-14 rounded-2xl bg-vice-cyan/10 border border-vice-cyan/30 flex items-center justify-center mb-3">
+                            <i class="ph-duotone ph-camera text-3xl text-vice-cyan"></i>
+                        </div>
+                        <p class="text-sm font-bold text-white">Visor WAiNK Pronto</p>
+                        <p class="text-[11px] text-slate-400 mt-1">Toque em <span class="text-vice-cyan font-semibold">Abrir Câmera</span> para apontar para um veículo ou envie uma foto.</p>
+                    </div>
+
+                    <!-- Linha laser animada durante o scan -->
+                    <div id="scan-laser" class="hidden absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-vice-cyan to-transparent shadow-[0_0_20px_#00F0FF] z-20 animate-scan-line"></div>
+
+                    <!-- Barra de status durante a varredura -->
+                    <div id="scan-status-bar" class="hidden absolute inset-x-3 bottom-3 z-30 px-3 py-2 rounded-xl bg-black/75 backdrop-blur-md border border-vice-cyan/30 flex items-center justify-between text-[11px] font-mono">
+                        <span id="scan-status-text" class="text-vice-cyan truncate">Analisando...</span>
+                        <span id="scan-progress-text" class="text-white font-bold ml-2">0%</span>
+                    </div>
+
+                    <!-- Cantos do HUD -->
+                    <div class="pointer-events-none absolute top-3 left-3 w-5 h-5 border-t-2 border-l-2 border-vice-cyan/70 rounded-tl-md z-10"></div>
+                    <div class="pointer-events-none absolute top-3 right-3 w-5 h-5 border-t-2 border-r-2 border-vice-cyan/70 rounded-tr-md z-10"></div>
+                    <div class="pointer-events-none absolute bottom-3 left-3 w-5 h-5 border-b-2 border-l-2 border-vice-cyan/70 rounded-bl-md z-10"></div>
+                    <div class="pointer-events-none absolute bottom-3 right-3 w-5 h-5 border-b-2 border-r-2 border-vice-cyan/70 rounded-br-md z-10"></div>
+
+                    <!-- Botão flutuante para alternar câmera (Frontal/Traseira) -->
+                    <button id="btn-switch-cam" onclick="switchCameraFacing()" class="hidden absolute top-3 right-3 z-30 p-2 rounded-xl bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-vice-cyan transition active:scale-95" title="Alternar câmera">
+                        <i class="ph-bold ph-camera-rotate text-lg"></i>
+                    </button>
+
+                    <!-- Botão flutuante para voltar ao vídeo ao vivo após congelar uma foto -->
+                    <button id="btn-resume-live" onclick="resumeLiveCamera()" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-3.5 py-2 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-vice-cyan/40 text-vice-cyan text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+                        <i class="ph-bold ph-video-camera text-sm"></i>
+                        <span>Voltar à Câmera ao Vivo</span>
+                    </button>
+                </div>
+
+                <!-- Botões Principais de Ação -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btn-camera" onclick="toggleCamera()" class="py-3 px-4 rounded-2xl bg-vice-card hover:bg-white/10 border border-white/10 text-white text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95">
+                        <i class="ph-bold ph-camera text-vice-cyan text-base"></i>
+                        <span id="btn-camera-label">Abrir Câmera</span>
+                    </button>
+                    <label class="py-3 px-4 rounded-2xl bg-vice-card hover:bg-white/10 border border-white/10 text-white text-xs font-bold flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer">
+                        <i class="ph-bold ph-upload-simple text-vice-pink text-base"></i>
+                        <span>Subir Foto</span>
+                        <input type="file" accept="image/*" capture="environment" onchange="handleImageUpload(event)" class="hidden" />
+                    </label>
+                </div>
+
+                <!-- Botão Principal de Escanear -->
+                <button onclick="startScan()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-vice-pink via-vice-purple to-vice-cyan text-white text-sm font-extrabold tracking-wide shadow-[0_0_25px_rgba(255,46,147,0.35)] hover:opacity-95 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-scan text-lg"></i>
+                    <span>ESCANEAR VEÍCULO</span>
+                </button>
+
+                <!-- Busca Manual -->
+                <div class="flex gap-2">
+                    <input id="manual-input" type="text" placeholder="Buscar por placa, marca ou modelo..." onkeydown="if(event.key==='Enter') searchManual()" class="flex-1 px-3.5 py-2.5 rounded-xl bg-vice-card border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-vice-cyan/60" />
+                    <button onclick="searchManual()" class="px-4 py-2.5 rounded-xl bg-vice-cyan/15 hover:bg-vice-cyan/25 border border-vice-cyan/40 text-vice-cyan text-xs font-bold transition active:scale-95">
+                        <i class="ph-bold ph-magnifying-glass text-base"></i>
+                    </button>
+                </div>
+
+                <!-- Simulação Rápida -->
+                <div>
+                    <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">Simulação Rápida</p>
+                    <div id="quick-presets" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                        <!-- Gerado via JS -->
+                    </div>
+                </div>
+
+                <!-- Container do Resultado do Scan -->
+                <div id="scan-result-container" class="hidden animate-fade-up pb-4"></div>
+            </section>
+
+            <!-- ================= ABA 2: CATÁLOGO ================= -->
+            <section id="tab-catalog" class="hidden p-4 flex-col gap-3 min-h-full">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-white tracking-wide">Catálogo de Veículos</h2>
+                    <span id="catalog-count" class="text-[10px] font-mono text-vice-cyan bg-vice-cyan/10 border border-vice-cyan/20 px-2 py-0.5 rounded-full">0 modelos</span>
+                </div>
+                <input id="catalog-search" type="text" oninput="renderCatalog()" placeholder="Filtrar por marca, modelo ou categoria..." class="w-full px-3.5 py-2.5 rounded-xl bg-vice-card border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-vice-cyan/60" />
+                <div id="catalog-list" class="flex flex-col gap-2 pb-4">
+                    <!-- Gerado via JS -->
+                </div>
+            </section>
+
+            <!-- ================= ABA 3: HISTÓRICO ================= -->
+            <section id="tab-history" class="hidden p-4 flex-col gap-3 min-h-full">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-white tracking-wide">Histórico de Scans</h2>
+                    <button onclick="clearHistory()" class="text-[11px] font-semibold text-rose-400 hover:text-rose-300 transition">Limpar</button>
+                </div>
+                <div id="history-list" class="flex flex-col gap-2.5 mt-1 pb-4">
+                    <!-- Gerado via JS -->
+                </div>
+            </section>
+        </main>
+
+        <!-- Barra de Navegação Inferior -->
+        <nav class="z-30 bg-vice-dark/90 backdrop-blur-lg border-t border-white/5 px-6 py-2.5 flex items-center justify-between shrink-0">
+            <button onclick="switchTab('scanner')" id="nav-scanner" class="nav-btn flex flex-col items-center gap-1 text-vice-cyan transition">
+                <i class="ph-fill ph-radar text-xl"></i>
+                <span class="text-[10px] font-semibold">Scanner</span>
+            </button>
+            <button onclick="switchTab('catalog')" id="nav-catalog" class="nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white transition">
+                <i class="ph-bold ph-books text-xl"></i>
+                <span class="text-[10px] font-semibold">Catálogo</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white transition">
+                <i class="ph-bold ph-clock-counter-clockwise text-xl"></i>
+                <span class="text-[10px] font-semibold">Histórico</span>
+            </button>
+        </nav>
+
+        <!-- Toast de Notificação (substitui alert()) -->
+        <div id="toast" class="pointer-events-none fixed sm:absolute bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 border border-white/15 text-xs font-medium text-white shadow-2xl opacity-0 translate-y-3 transition-all duration-300 flex items-center gap-2 whitespace-nowrap">
+            <i id="toast-icon" class="ph-fill ph-info text-vice-cyan text-sm"></i>
+            <span id="toast-msg">Notificação</span>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. BANCO DE DADOS DE VEÍCULOS (Ficha Técnica + Mercado)
+           ========================================================= */
+        const VEHICLES_DB = [
+            {
+                id: 'porsche-911-carrera',
+                brand: 'Porsche',
+                model: '911 Carrera GTS',
+                year: 2024,
+                category: 'Esportivo',
+                plate: 'VCE6G91',
+                priceAvg: 1180000,
+                priceMin: 1120000,
+                priceMax: 1265000,
+                priceTrend: '+2.4%',
+                tracker: { active: true, type: 'Satélite + RF Ativo', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/1a1a2e/00F0FF?text=Porsche+911+GTS',
+                specs: {
+                    engine: '3.0L Boxer 6 Twin-Turbo',
+                    power: '480 cv @ 6.500 rpm',
+                    torque: '58,1 kgfm',
+                    transmission: 'PDK 8 marchas',
+                    acceleration: '3,3 s (0-100 km/h)',
+                    topSpeed: '311 km/h',
+                    fuel: 'Gasolina (7,8 km/l cidade)',
+                    weight: '1.515 kg'
+                }
+            },
+            {
+                id: 'honda-civic-touring',
+                brand: 'Honda',
+                model: 'Civic e:HEV Touring',
+                year: 2024,
+                category: 'Sedã Médio',
+                plate: 'BRA2E19',
+                priceAvg: 249900,
+                priceMin: 238000,
+                priceMax: 262000,
+                priceTrend: '-0.8%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0f172a/FF2E93?text=Honda+Civic+e:HEV',
+                specs: {
+                    engine: '2.0L Aspirado + Elétrico (Híbrido)',
+                    power: '184 cv combinados',
+                    torque: '32,1 kgfm',
+                    transmission: 'e-CVT Automático',
+                    acceleration: '7,8 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Híbrido (18,3 km/l cidade)',
+                    weight: '1.449 kg'
+                }
+            },
+            {
+                id: 'ford-mustang-gt',
+                brand: 'Ford',
+                model: 'Mustang GT Performance',
+                year: 2024,
+                category: 'Muscle Car',
+                plate: 'VCE8V88',
+                priceAvg: 529000,
+                priceMin: 505000,
+                priceMax: 558000,
+                priceTrend: '+1.2%',
+                tracker: { active: true, type: 'Bloqueador GSM Oculto', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/1e1b4b/38bdf8?text=Ford+Mustang+GT',
+                specs: {
+                    engine: '5.0L Coyote V8 Aspirado',
+                    power: '488 cv @ 7.250 rpm',
+                    torque: '57,5 kgfm',
+                    transmission: 'Automática 10 marchas',
+                    acceleration: '4,3 s (0-100 km/h)',
+                    topSpeed: '250 km/h (limitada)',
+                    fuel: 'Gasolina (6,1 km/l cidade)',
+                    weight: '1.789 kg'
+                }
+            },
+            {
+                id: 'toyota-corolla-gr',
+                brand: 'Toyota',
+                model: 'GR Corolla Core',
+                year: 2024,
+                category: 'Hot Hatch',
+                plate: 'JDM4T20',
+                priceAvg: 416990,
+                priceMin: 398000,
+                priceMax: 435000,
+                priceTrend: '+3.1%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/18181b/f43f5e?text=Toyota+GR+Corolla',
+                specs: {
+                    engine: '1.6L 3 Cilindros Turbo',
+                    power: '304 cv @ 6.500 rpm',
+                    torque: '37,7 kgfm',
+                    transmission: 'Manual 6 marchas (GR-FOUR AWD)',
+                    acceleration: '5,0 s (0-100 km/h)',
+                    topSpeed: '230 km/h',
+                    fuel: 'Gasolina (8,9 km/l cidade)',
+                    weight: '1.485 kg'
+                }
+            },
+            {
+                id: 'jeep-compass-limited',
+                brand: 'Jeep',
+                model: 'Compass Limited T270',
+                year: 2023,
+                category: 'SUV Médio',
+                plate: 'SUL9K44',
+                priceAvg: 174500,
+                priceMin: 165000,
+                priceMax: 184000,
+                priceTrend: '-1.5%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/064e3b/34d399?text=Jeep+Compass+T270',
+                specs: {
+                    engine: '1.3L Turbo Flex (T270)',
+                    power: '185 cv (E) / 180 cv (G)',
+                    torque: '27,5 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '8,8 s (0-100 km/h)',
+                    topSpeed: '207 km/h',
+                    fuel: 'Flex (10,4 km/l cidade - G)',
+                    weight: '1.589 kg'
+                }
+            },
+            {
+                id: 'bmw-m3-competition',
+                brand: 'BMW',
+                model: 'M3 Competition',
+                year: 2024,
+                category: 'Sedã Esportivo',
+                plate: 'MIA3M00',
+                priceAvg: 849950,
+                priceMin: 810000,
+                priceMax: 890000,
+                priceTrend: '+1.9%',
+                tracker: { active: true, type: 'Rastreador Fábrica Ativo', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/0c4a6e/00F0FF?text=BMW+M3+Competition',
+                specs: {
+                    engine: '3.0L 6 Cil. em linha Bi-Turbo',
+                    power: '510 cv @ 6.250 rpm',
+                    torque: '66,3 kgfm',
+                    transmission: 'M Steptronic 8 marchas',
+                    acceleration: '3,9 s (0-100 km/h)',
+                    topSpeed: '290 km/h',
+                    fuel: 'Gasolina (7,1 km/l cidade)',
+                    weight: '1.730 kg'
+                }
+            },
+            {
+                id: 'vw-polo-track',
+                brand: 'Volkswagen',
+                model: 'Polo Track 1.0',
+                year: 2024,
+                category: 'Hatch Popular',
+                plate: 'PLK1A24',
+                priceAvg: 89990,
+                priceMin: 82000,
+                priceMax: 95000,
+                priceTrend: '+1.1%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0f172a/00F0FF?text=VW+Polo+Track',
+                specs: {
+                    engine: '1.0L MPI 3 Cil. Flex',
+                    power: '84 cv (E) / 77 cv (G)',
+                    torque: '10,3 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '13,4 s (0-100 km/h)',
+                    topSpeed: '169 km/h',
+                    fuel: 'Flex (13,5 km/l cidade - G)',
+                    weight: '1.054 kg'
+                }
+            },
+            {
+                id: 'fiat-strada-freedom',
+                brand: 'Fiat',
+                model: 'Strada Freedom 1.3 CS',
+                year: 2024,
+                category: 'Picape Compacta',
+                plate: 'STR4D24',
+                priceAvg: 112990,
+                priceMin: 103000,
+                priceMax: 119000,
+                priceTrend: '+2.3%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1e1b4b/FF2E93?text=Fiat+Strada+1.3',
+                specs: {
+                    engine: '1.3L Firefly 4 Cil. Flex',
+                    power: '107 cv (E) / 98 cv (G)',
+                    torque: '13,7 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '11,6 s (0-100 km/h)',
+                    topSpeed: '168 km/h',
+                    fuel: 'Flex (12,7 km/l cidade - G)',
+                    weight: '1.084 kg'
+                }
+            },
+            {
+                id: 'chevrolet-onix-lt',
+                brand: 'Chevrolet',
+                model: 'Onix LT 1.0',
+                year: 2024,
+                category: 'Hatch Popular',
+                plate: 'ONX1L24',
+                priceAvg: 91500,
+                priceMin: 84000,
+                priceMax: 98000,
+                priceTrend: '-0.5%',
+                tracker: { active: true, type: 'OnStar / Rastreador Fábrica', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/18181b/38bdf8?text=Chevrolet+Onix+LT',
+                specs: {
+                    engine: '1.0L 3 Cil. Flex',
+                    power: '82 cv (E) / 78 cv (G)',
+                    torque: '10,6 kgfm',
+                    transmission: 'Manual 6 marchas',
+                    acceleration: '13,3 s (0-100 km/h)',
+                    topSpeed: '167 km/h',
+                    fuel: 'Flex (13,3 km/l cidade - G)',
+                    weight: '1.037 kg'
+                }
+            },
+            {
+                id: 'hyundai-hb20-sense',
+                brand: 'Hyundai',
+                model: 'HB20 Sense Plus 1.0',
+                year: 2024,
+                category: 'Hatch Popular',
+                plate: 'HBV2S24',
+                priceAvg: 84900,
+                priceMin: 77500,
+                priceMax: 89900,
+                priceTrend: '-1.2%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0c4a6e/00F0FF?text=Hyundai+HB20+1.0',
+                specs: {
+                    engine: '1.0L Kappa 3 Cil. Flex',
+                    power: '80 cv (E) / 75 cv (G)',
+                    torque: '10,2 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '14,5 s (0-100 km/h)',
+                    topSpeed: '161 km/h',
+                    fuel: 'Flex (13,5 km/l cidade - G)',
+                    weight: '989 kg'
+                }
+            },
+            {
+                id: 'fiat-argo-drive',
+                brand: 'Fiat',
+                model: 'Argo Drive 1.0',
+                year: 2024,
+                category: 'Hatch Popular',
+                plate: 'ARG0D24',
+                priceAvg: 86490,
+                priceMin: 79000,
+                priceMax: 91500,
+                priceTrend: '+0.4%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1a1a2e/f43f5e?text=Fiat+Argo+Drive',
+                specs: {
+                    engine: '1.0L Firefly 3 Cil. Flex',
+                    power: '75 cv (E) / 71 cv (G)',
+                    torque: '10,7 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '13,4 s (0-100 km/h)',
+                    topSpeed: '162 km/h',
+                    fuel: 'Flex (13,3 km/l cidade - G)',
+                    weight: '1.065 kg'
+                }
+            },
+            {
+                id: 'fiat-mobi-like',
+                brand: 'Fiat',
+                model: 'Mobi Like 1.0',
+                year: 2024,
+                category: 'Subcompacto',
+                plate: 'MOB1L24',
+                priceAvg: 72990,
+                priceMin: 66000,
+                priceMax: 77500,
+                priceTrend: '-0.9%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/064e3b/34d399?text=Fiat+Mobi+Like',
+                specs: {
+                    engine: '1.0L Fire Evo 4 Cil. Flex',
+                    power: '74 cv (E) / 71 cv (G)',
+                    torque: '9,7 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '14,0 s (0-100 km/h)',
+                    topSpeed: '152 km/h',
+                    fuel: 'Flex (13,5 km/l cidade - G)',
+                    weight: '967 kg'
+                }
+            },
+            {
+                id: 'renault-kwid-zen',
+                brand: 'Renault',
+                model: 'Kwid Zen 1.0',
+                year: 2024,
+                category: 'Subcompacto',
+                plate: 'KWD1Z24',
+                priceAvg: 71990,
+                priceMin: 65000,
+                priceMax: 76000,
+                priceTrend: '-1.6%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1e1b4b/facc15?text=Renault+Kwid+Zen',
+                specs: {
+                    engine: '1.0L SCe 3 Cil. Flex',
+                    power: '71 cv (E) / 68 cv (G)',
+                    torque: '10,0 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '13,2 s (0-100 km/h)',
+                    topSpeed: '156 km/h',
+                    fuel: 'Flex (15,3 km/l cidade - G)',
+                    weight: '818 kg'
+                }
+            },
+            {
+                id: 'chevrolet-onix-plus',
+                brand: 'Chevrolet',
+                model: 'Onix Plus LTZ Turbo AT',
+                year: 2024,
+                category: 'Sedã Compacto',
+                plate: 'ONP1T24',
+                priceAvg: 118990,
+                priceMin: 109000,
+                priceMax: 126000,
+                priceTrend: '+0.7%',
+                tracker: { active: true, type: 'OnStar / Rastreador Fábrica', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/0f172a/FF2E93?text=Onix+Plus+Turbo',
+                specs: {
+                    engine: '1.0L Turbo 3 Cil. Flex',
+                    power: '116 cv (E/G)',
+                    torque: '16,8 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '10,4 s (0-100 km/h)',
+                    topSpeed: '187 km/h',
+                    fuel: 'Flex (12,5 km/l cidade - G)',
+                    weight: '1.117 kg'
+                }
+            },
+            {
+                id: 'hyundai-hb20s-comfort',
+                brand: 'Hyundai',
+                model: 'HB20S Comfort Plus 1.0',
+                year: 2024,
+                category: 'Sedã Compacto',
+                plate: 'HBS2C24',
+                priceAvg: 95500,
+                priceMin: 88000,
+                priceMax: 102000,
+                priceTrend: '+0.2%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/18181b/00F0FF?text=Hyundai+HB20S',
+                specs: {
+                    engine: '1.0L Kappa 3 Cil. Flex',
+                    power: '80 cv (E) / 75 cv (G)',
+                    torque: '10,2 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '14,5 s (0-100 km/h)',
+                    topSpeed: '161 km/h',
+                    fuel: 'Flex (13,4 km/l cidade - G)',
+                    weight: '1.020 kg'
+                }
+            },
+            {
+                id: 'fiat-cronos-drive',
+                brand: 'Fiat',
+                model: 'Cronos Drive 1.3 CVT',
+                year: 2024,
+                category: 'Sedã Compacto',
+                plate: 'CRN1D24',
+                priceAvg: 102990,
+                priceMin: 95000,
+                priceMax: 109000,
+                priceTrend: '+0.9%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1a1a2e/38bdf8?text=Fiat+Cronos+1.3',
+                specs: {
+                    engine: '1.3L Firefly 4 Cil. Flex',
+                    power: '107 cv (E) / 98 cv (G)',
+                    torque: '13,7 kgfm',
+                    transmission: 'Automática CVT (7 marchas)',
+                    acceleration: '12,1 s (0-100 km/h)',
+                    topSpeed: '170 km/h',
+                    fuel: 'Flex (12,6 km/l cidade - G)',
+                    weight: '1.174 kg'
+                }
+            },
+            {
+                id: 'vw-tcross-200tsi',
+                brand: 'Volkswagen',
+                model: 'T-Cross 200 TSI AT',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'TCR2S24',
+                priceAvg: 142990,
+                priceMin: 132000,
+                priceMax: 152000,
+                priceTrend: '+1.8%',
+                tracker: { active: true, type: 'Rastreador Seguro GSM', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/0c4a6e/34d399?text=VW+T-Cross+TSI',
+                specs: {
+                    engine: '1.0L 200 TSI Turbo Flex',
+                    power: '128 cv (E) / 116 cv (G)',
+                    torque: '20,4 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '10,4 s (0-100 km/h)',
+                    topSpeed: '184 km/h',
+                    fuel: 'Flex (12,0 km/l cidade - G)',
+                    weight: '1.252 kg'
+                }
+            },
+            {
+                id: 'chevrolet-tracker-lt',
+                brand: 'Chevrolet',
+                model: 'Tracker LT 1.0 Turbo AT',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'TRK1T24',
+                priceAvg: 135990,
+                priceMin: 126000,
+                priceMax: 145000,
+                priceTrend: '-0.4%',
+                tracker: { active: true, type: 'OnStar / Rastreador Fábrica', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/1e1b4b/00F0FF?text=Chevrolet+Tracker',
+                specs: {
+                    engine: '1.0L Turbo 3 Cil. Flex',
+                    power: '116 cv (E/G)',
+                    torque: '16,8 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '10,9 s (0-100 km/h)',
+                    topSpeed: '177 km/h',
+                    fuel: 'Flex (11,2 km/l cidade - G)',
+                    weight: '1.228 kg'
+                }
+            },
+            {
+                id: 'hyundai-creta-comfort',
+                brand: 'Hyundai',
+                model: 'Creta Comfort 1.0 TGDI',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'CRT1G24',
+                priceAvg: 141990,
+                priceMin: 132000,
+                priceMax: 151000,
+                priceTrend: '+1.4%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/18181b/f43f5e?text=Hyundai+Creta',
+                specs: {
+                    engine: '1.0L TGDI Turbo Flex',
+                    power: '120 cv (E/G)',
+                    torque: '17,5 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '11,5 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Flex (12,0 km/l cidade - G)',
+                    weight: '1.270 kg'
+                }
+            },
+            {
+                id: 'nissan-kicks-advance',
+                brand: 'Nissan',
+                model: 'Kicks Advance 1.6 CVT',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'KCK1A24',
+                priceAvg: 132990,
+                priceMin: 123000,
+                priceMax: 142000,
+                priceTrend: '-0.7%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0f172a/facc15?text=Nissan+Kicks+1.6',
+                specs: {
+                    engine: '1.6L 16V Flex',
+                    power: '113 cv (E) / 110 cv (G)',
+                    torque: '15,3 kgfm',
+                    transmission: 'Automática XTRONIC CVT',
+                    acceleration: '11,8 s (0-100 km/h)',
+                    topSpeed: '175 km/h',
+                    fuel: 'Flex (11,4 km/l cidade - G)',
+                    weight: '1.129 kg'
+                }
+            },
+            {
+                id: 'jeep-renegade-sport',
+                brand: 'Jeep',
+                model: 'Renegade Sport T270',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'RNG2T24',
+                priceAvg: 136990,
+                priceMin: 127000,
+                priceMax: 147000,
+                priceTrend: '+0.6%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/064e3b/00F0FF?text=Jeep+Renegade',
+                specs: {
+                    engine: '1.3L Turbo Flex (T270)',
+                    power: '185 cv (E) / 180 cv (G)',
+                    torque: '27,5 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '8,7 s (0-100 km/h)',
+                    topSpeed: '210 km/h',
+                    fuel: 'Flex (11,0 km/l cidade - G)',
+                    weight: '1.468 kg'
+                }
+            },
+            {
+                id: 'honda-hrv-ex',
+                brand: 'Honda',
+                model: 'HR-V EX 1.5 CVT',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'HRV1E24',
+                priceAvg: 152900,
+                priceMin: 144000,
+                priceMax: 162000,
+                priceTrend: '+1.5%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1a1a2e/FF2E93?text=Honda+HR-V+EX',
+                specs: {
+                    engine: '1.5L i-VTEC DI Flex',
+                    power: '126 cv (E/G)',
+                    torque: '15,8 kgfm',
+                    transmission: 'Automática CVT',
+                    acceleration: '11,2 s (0-100 km/h)',
+                    topSpeed: '175 km/h',
+                    fuel: 'Flex (12,7 km/l cidade - G)',
+                    weight: '1.309 kg'
+                }
+            },
+            {
+                id: 'vw-nivus-comfortline',
+                brand: 'Volkswagen',
+                model: 'Nivus Comfortline 200 TSI',
+                year: 2024,
+                category: 'SUV Cupê',
+                plate: 'NVS2C24',
+                priceAvg: 134990,
+                priceMin: 126000,
+                priceMax: 143000,
+                priceTrend: '+1.0%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0c4a6e/38bdf8?text=VW+Nivus+TSI',
+                specs: {
+                    engine: '1.0L 200 TSI Turbo Flex',
+                    power: '128 cv (E) / 116 cv (G)',
+                    torque: '20,4 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '10,0 s (0-100 km/h)',
+                    topSpeed: '189 km/h',
+                    fuel: 'Flex (12,1 km/l cidade - G)',
+                    weight: '1.199 kg'
+                }
+            },
+            {
+                id: 'fiat-pulse-drive',
+                brand: 'Fiat',
+                model: 'Pulse Drive 1.3 CVT',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'PLS1D24',
+                priceAvg: 112990,
+                priceMin: 104000,
+                priceMax: 120000,
+                priceTrend: '+0.3%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1e1b4b/34d399?text=Fiat+Pulse+1.3',
+                specs: {
+                    engine: '1.3L Firefly 4 Cil. Flex',
+                    power: '107 cv (E) / 98 cv (G)',
+                    torque: '13,7 kgfm',
+                    transmission: 'Automática CVT (7 marchas)',
+                    acceleration: '11,4 s (0-100 km/h)',
+                    topSpeed: '177 km/h',
+                    fuel: 'Flex (12,5 km/l cidade - G)',
+                    weight: '1.187 kg'
+                }
+            },
+            {
+                id: 'toyota-corolla-xei',
+                brand: 'Toyota',
+                model: 'Corolla XEi 2.0 CVT',
+                year: 2024,
+                category: 'Sedã Médio',
+                plate: 'CRL2X24',
+                priceAvg: 158590,
+                priceMin: 149000,
+                priceMax: 168000,
+                priceTrend: '+1.6%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/18181b/facc15?text=Toyota+Corolla+XEi',
+                specs: {
+                    engine: '2.0L Dynamic Force Flex',
+                    power: '175 cv (E) / 169 cv (G)',
+                    torque: '21,3 kgfm',
+                    transmission: 'Automática Direct Shift CVT',
+                    acceleration: '9,2 s (0-100 km/h)',
+                    topSpeed: '205 km/h',
+                    fuel: 'Flex (12,3 km/l cidade - G)',
+                    weight: '1.405 kg'
+                }
+            },
+            {
+                id: 'toyota-yaris-xl',
+                brand: 'Toyota',
+                model: 'Yaris Hatch XL 1.5 CVT',
+                year: 2024,
+                category: 'Hatch Compacto',
+                plate: 'YRS1X24',
+                priceAvg: 98990,
+                priceMin: 91000,
+                priceMax: 105000,
+                priceTrend: '-0.3%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0f172a/34d399?text=Toyota+Yaris+1.5',
+                specs: {
+                    engine: '1.5L Dual VVT-i Flex',
+                    power: '110 cv (E) / 105 cv (G)',
+                    torque: '14,9 kgfm',
+                    transmission: 'Automática CVT (7 marchas)',
+                    acceleration: '11,8 s (0-100 km/h)',
+                    topSpeed: '173 km/h',
+                    fuel: 'Flex (12,2 km/l cidade - G)',
+                    weight: '1.125 kg'
+                }
+            },
+            {
+                id: 'honda-city-ex',
+                brand: 'Honda',
+                model: 'City Hatch EX 1.5 CVT',
+                year: 2024,
+                category: 'Hatch Compacto',
+                plate: 'CTY1E24',
+                priceAvg: 121900,
+                priceMin: 114000,
+                priceMax: 129000,
+                priceTrend: '+0.8%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1a1a2e/00F0FF?text=Honda+City+Hatch',
+                specs: {
+                    engine: '1.5L i-VTEC DI Flex',
+                    power: '126 cv (E/G)',
+                    torque: '15,8 kgfm',
+                    transmission: 'Automática CVT',
+                    acceleration: '10,6 s (0-100 km/h)',
+                    topSpeed: '186 km/h',
+                    fuel: 'Flex (13,3 km/l cidade - G)',
+                    weight: '1.168 kg'
+                }
+            },
+            {
+                id: 'peugeot-208-style',
+                brand: 'Peugeot',
+                model: '208 Style 1.0',
+                year: 2024,
+                category: 'Hatch Popular',
+                plate: 'PGT2S24',
+                priceAvg: 84990,
+                priceMin: 78000,
+                priceMax: 91000,
+                priceTrend: '-1.1%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0c4a6e/FF2E93?text=Peugeot+208+Style',
+                specs: {
+                    engine: '1.0L Firefly 3 Cil. Flex',
+                    power: '75 cv (E) / 71 cv (G)',
+                    torque: '10,7 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '13,4 s (0-100 km/h)',
+                    topSpeed: '162 km/h',
+                    fuel: 'Flex (13,3 km/l cidade - G)',
+                    weight: '1.080 kg'
+                }
+            },
+            {
+                id: 'citroen-c3-feel',
+                brand: 'Citroën',
+                model: 'C3 Feel 1.0',
+                year: 2024,
+                category: 'Hatch Popular',
+                plate: 'CTR3F24',
+                priceAvg: 78990,
+                priceMin: 71000,
+                priceMax: 84500,
+                priceTrend: '-1.4%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1e1b4b/f43f5e?text=Citroen+C3+Feel',
+                specs: {
+                    engine: '1.0L Firefly 3 Cil. Flex',
+                    power: '75 cv (E) / 71 cv (G)',
+                    torque: '10,7 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '14,1 s (0-100 km/h)',
+                    topSpeed: '160 km/h',
+                    fuel: 'Flex (13,0 km/l cidade - G)',
+                    weight: '1.036 kg'
+                }
+            },
+            {
+                id: 'byd-dolphin-mini',
+                brand: 'BYD',
+                model: 'Dolphin Mini 4L (EV)',
+                year: 2024,
+                category: 'Elétrico Urbano',
+                plate: 'BYD0E24',
+                priceAvg: 115800,
+                priceMin: 109000,
+                priceMax: 121000,
+                priceTrend: '+3.5%',
+                tracker: { active: true, type: 'Telemetria Conectada 4G', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/064e3b/00F0FF?text=BYD+Dolphin+Mini',
+                specs: {
+                    engine: 'Elétrico Dianteiro (Blade 38 kWh)',
+                    power: '75 cv',
+                    torque: '13,8 kgfm',
+                    transmission: 'Automática (1 marcha)',
+                    acceleration: '14,9 s (0-100 km/h)',
+                    topSpeed: '130 km/h',
+                    fuel: 'Elétrico (280 km Inmetro)',
+                    weight: '1.160 kg'
+                }
+            },
+            {
+                id: 'vw-saveiro-robust',
+                brand: 'Volkswagen',
+                model: 'Saveiro Robust 1.6 CS',
+                year: 2024,
+                category: 'Picape Compacta',
+                plate: 'SVR1R24',
+                priceAvg: 98990,
+                priceMin: 91000,
+                priceMax: 106000,
+                priceTrend: '+1.2%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/18181b/38bdf8?text=VW+Saveiro+1.6',
+                specs: {
+                    engine: '1.6L MSI 16V Flex',
+                    power: '116 cv (E) / 106 cv (G)',
+                    torque: '16,1 kgfm',
+                    transmission: 'Manual 5 marchas',
+                    acceleration: '10,2 s (0-100 km/h)',
+                    topSpeed: '181 km/h',
+                    fuel: 'Flex (11,5 km/l cidade - G)',
+                    weight: '1.080 kg'
+                }
+            },
+            {
+                id: 'fiat-toro-endurance',
+                brand: 'Fiat',
+                model: 'Toro Endurance T270',
+                year: 2024,
+                category: 'Picape Intermediária',
+                plate: 'TRO2E24',
+                priceAvg: 146990,
+                priceMin: 136000,
+                priceMax: 156000,
+                priceTrend: '+0.8%',
+                tracker: { active: true, type: 'Rastreador Seguro GSM', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/1a1a2e/facc15?text=Fiat+Toro+T270',
+                specs: {
+                    engine: '1.3L Turbo Flex (T270)',
+                    power: '185 cv (E) / 180 cv (G)',
+                    torque: '27,5 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '10,7 s (0-100 km/h)',
+                    topSpeed: '201 km/h',
+                    fuel: 'Flex (9,7 km/l cidade - G)',
+                    weight: '1.670 kg'
+                }
+            },
+            {
+                id: 'toyota-hilux-srx',
+                brand: 'Toyota',
+                model: 'Hilux SRX 2.8 4x4 AT',
+                year: 2024,
+                category: 'Picape Média',
+                plate: 'HLX2S24',
+                priceAvg: 324990,
+                priceMin: 305000,
+                priceMax: 342000,
+                priceTrend: '+2.1%',
+                tracker: { active: true, type: 'Satélite + RF Ativo', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/0f172a/f43f5e?text=Toyota+Hilux+SRX',
+                specs: {
+                    engine: '2.8L Turbo Diesel',
+                    power: '204 cv @ 3.400 rpm',
+                    torque: '50,9 kgfm',
+                    transmission: 'Automática 6 marchas (4x4)',
+                    acceleration: '10,0 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Diesel (10,1 km/l cidade)',
+                    weight: '2.090 kg'
+                }
+            },
+            {
+                id: 'fiat-fastback-audace',
+                brand: 'Fiat',
+                model: 'Fastback Audace T200',
+                year: 2024,
+                category: 'SUV Cupê',
+                plate: 'FST2A24',
+                priceAvg: 141990,
+                priceMin: 132000,
+                priceMax: 151000,
+                priceTrend: '+1.3%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1e1b4b/00F0FF?text=Fiat+Fastback+T200',
+                specs: {
+                    engine: '1.0L Turbo 200 Flex',
+                    power: '130 cv (E) / 125 cv (G)',
+                    torque: '20,4 kgfm',
+                    transmission: 'Automática CVT (7 marchas)',
+                    acceleration: '9,4 s (0-100 km/h)',
+                    topSpeed: '196 km/h',
+                    fuel: 'Flex (11,9 km/l cidade - G)',
+                    weight: '1.253 kg'
+                }
+            },
+            {
+                id: 'vw-virtus-highline',
+                brand: 'Volkswagen',
+                model: 'Virtus Highline 200 TSI',
+                year: 2024,
+                category: 'Sedã Compacto',
+                plate: 'VRT2H24',
+                priceAvg: 142990,
+                priceMin: 133000,
+                priceMax: 152000,
+                priceTrend: '+0.9%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0f172a/38bdf8?text=VW+Virtus+Highline',
+                specs: {
+                    engine: '1.0L 200 TSI Turbo Flex',
+                    power: '128 cv (E) / 116 cv (G)',
+                    torque: '20,4 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '9,8 s (0-100 km/h)',
+                    topSpeed: '194 km/h',
+                    fuel: 'Flex (12,0 km/l cidade - G)',
+                    weight: '1.213 kg'
+                }
+            },
+            {
+                id: 'vw-taos-highline',
+                brand: 'Volkswagen',
+                model: 'Taos Highline 250 TSI',
+                year: 2024,
+                category: 'SUV Médio',
+                plate: 'TOS2H24',
+                priceAvg: 210990,
+                priceMin: 196000,
+                priceMax: 224000,
+                priceTrend: '+1.1%',
+                tracker: { active: true, type: 'Rastreador Seguro GSM', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/0c4a6e/00F0FF?text=VW+Taos+Highline',
+                specs: {
+                    engine: '1.4L 250 TSI Turbo Flex',
+                    power: '150 cv (E/G)',
+                    torque: '25,5 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '9,3 s (0-100 km/h)',
+                    topSpeed: '194 km/h',
+                    fuel: 'Flex (10,2 km/l cidade - G)',
+                    weight: '1.420 kg'
+                }
+            },
+            {
+                id: 'renault-kardian-premiere',
+                brand: 'Renault',
+                model: 'Kardian Première Edition',
+                year: 2024,
+                category: 'SUV Compacto',
+                plate: 'KRD1P24',
+                priceAvg: 132790,
+                priceMin: 124000,
+                priceMax: 139000,
+                priceTrend: '+2.6%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/18181b/facc15?text=Renault+Kardian',
+                specs: {
+                    engine: '1.0L TCe Turbo 3 Cil. Flex',
+                    power: '125 cv (E) / 120 cv (G)',
+                    torque: '22,4 kgfm',
+                    transmission: 'Dupla Embreagem (EDC 6)',
+                    acceleration: '9,9 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Flex (13,1 km/l cidade - G)',
+                    weight: '1.186 kg'
+                }
+            },
+            {
+                id: 'gwm-haval-h6-phev',
+                brand: 'GWM',
+                model: 'Haval H6 PHEV34',
+                year: 2024,
+                category: 'SUV Híbrido',
+                plate: 'GWM6H24',
+                priceAvg: 279000,
+                priceMin: 262000,
+                priceMax: 294000,
+                priceTrend: '+2.8%',
+                tracker: { active: true, type: 'Telemetria Conectada 4G', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/064e3b/00F0FF?text=GWM+Haval+H6',
+                specs: {
+                    engine: '1.5L Turbo + 2 Elétricos (PHEV)',
+                    power: '393 cv combinados',
+                    torque: '77,7 kgfm',
+                    transmission: 'DHT Automática (AWD)',
+                    acceleration: '4,9 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Híbrido Plug-in (170 km EV)',
+                    weight: '2.040 kg'
+                }
+            },
+            {
+                id: 'byd-song-plus',
+                brand: 'BYD',
+                model: 'Song Plus DM-i',
+                year: 2024,
+                category: 'SUV Híbrido',
+                plate: 'BYD5S24',
+                priceAvg: 239800,
+                priceMin: 225000,
+                priceMax: 252000,
+                priceTrend: '+2.2%',
+                tracker: { active: true, type: 'Telemetria Conectada 4G', risk: 'MÉDIO' },
+                image: 'https://placehold.co/600x400/0f172a/34d399?text=BYD+Song+Plus',
+                specs: {
+                    engine: '1.5L Aspirado + Elétrico (PHEV)',
+                    power: '235 cv combinados',
+                    torque: '40,8 kgfm',
+                    transmission: 'e-CVT Automática',
+                    acceleration: '8,3 s (0-100 km/h)',
+                    topSpeed: '170 km/h',
+                    fuel: 'Híbrido Plug-in (14,9 km/l)',
+                    weight: '1.790 kg'
+                }
+            },
+            {
+                id: 'toyota-corolla-cross-xrx',
+                brand: 'Toyota',
+                model: 'Corolla Cross XRX Hybrid',
+                year: 2024,
+                category: 'SUV Médio',
+                plate: 'CCX2H24',
+                priceAvg: 210990,
+                priceMin: 198000,
+                priceMax: 223000,
+                priceTrend: '+1.4%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1a1a2e/38bdf8?text=Corolla+Cross+Hybrid',
+                specs: {
+                    engine: '1.8L VVT-i + Elétrico (Híbrido)',
+                    power: '122 cv combinados',
+                    torque: '16,6 kgfm (elétrico)',
+                    transmission: 'Automática CVT',
+                    acceleration: '13,0 s (0-100 km/h)',
+                    topSpeed: '170 km/h',
+                    fuel: 'Híbrido (17,7 km/l cidade - G)',
+                    weight: '1.450 kg'
+                }
+            },
+            {
+                id: 'jeep-commander-overland',
+                brand: 'Jeep',
+                model: 'Commander Overland T270',
+                year: 2024,
+                category: 'SUV 7 Lugares',
+                plate: 'CMD7T24',
+                priceAvg: 262990,
+                priceMin: 245000,
+                priceMax: 279000,
+                priceTrend: '+0.6%',
+                tracker: { active: true, type: 'Rastreador Fábrica Ativo', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/064e3b/facc15?text=Jeep+Commander',
+                specs: {
+                    engine: '1.3L Turbo Flex (T270)',
+                    power: '185 cv (E) / 180 cv (G)',
+                    torque: '27,5 kgfm',
+                    transmission: 'Automática 6 marchas',
+                    acceleration: '9,9 s (0-100 km/h)',
+                    topSpeed: '202 km/h',
+                    fuel: 'Flex (9,8 km/l cidade - G)',
+                    weight: '1.685 kg'
+                }
+            },
+            {
+                id: 'chevrolet-s10-high-country',
+                brand: 'Chevrolet',
+                model: 'S10 High Country 2.8 TD',
+                year: 2024,
+                category: 'Picape Média',
+                plate: 'S102H24',
+                priceAvg: 298900,
+                priceMin: 278000,
+                priceMax: 318000,
+                priceTrend: '+1.5%',
+                tracker: { active: true, type: 'OnStar / Satélite Ativo', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/18181b/FF2E93?text=Chevrolet+S10+HC',
+                specs: {
+                    engine: '2.8L Duramax Turbo Diesel',
+                    power: '207 cv @ 3.400 rpm',
+                    torque: '52,0 kgfm',
+                    transmission: 'Automática 8 marchas (4x4)',
+                    acceleration: '9,4 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Diesel (9,5 km/l cidade)',
+                    weight: '2.104 kg'
+                }
+            },
+            {
+                id: 'ford-ranger-limited',
+                brand: 'Ford',
+                model: 'Ranger Limited 3.0 V6',
+                year: 2024,
+                category: 'Picape Média',
+                plate: 'RNG3V24',
+                priceAvg: 344990,
+                priceMin: 325000,
+                priceMax: 362000,
+                priceTrend: '+3.0%',
+                tracker: { active: true, type: 'Satélite + RF Ativo', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/0c4a6e/FF2E93?text=Ford+Ranger+V6',
+                specs: {
+                    engine: '3.0L V6 Turbo Diesel',
+                    power: '250 cv @ 3.250 rpm',
+                    torque: '61,2 kgfm',
+                    transmission: 'Automática 10 marchas (4x4)',
+                    acceleration: '9,2 s (0-100 km/h)',
+                    topSpeed: '187 km/h',
+                    fuel: 'Diesel (8,9 km/l cidade)',
+                    weight: '2.357 kg'
+                }
+            },
+            {
+                id: 'honda-zrv-touring',
+                brand: 'Honda',
+                model: 'ZR-V Touring 2.0 CVT',
+                year: 2024,
+                category: 'SUV Médio',
+                plate: 'ZRV2T24',
+                priceAvg: 214500,
+                priceMin: 199000,
+                priceMax: 226000,
+                priceTrend: '-0.6%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1e1b4b/34d399?text=Honda+ZR-V',
+                specs: {
+                    engine: '2.0L i-VTEC Gasolina',
+                    power: '161 cv @ 6.500 rpm',
+                    torque: '19,1 kgfm',
+                    transmission: 'Automática CVT',
+                    acceleration: '10,9 s (0-100 km/h)',
+                    topSpeed: '195 km/h',
+                    fuel: 'Gasolina (10,2 km/l cidade)',
+                    weight: '1.446 kg'
+                }
+            },
+            {
+                id: 'nissan-sentra-exclusive',
+                brand: 'Nissan',
+                model: 'Sentra Exclusive 2.0 CVT',
+                year: 2024,
+                category: 'Sedã Médio',
+                plate: 'SNT2E24',
+                priceAvg: 176990,
+                priceMin: 164000,
+                priceMax: 186000,
+                priceTrend: '+0.4%',
+                tracker: { active: false, type: 'Limpo / Sem rastreador', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/0f172a/f43f5e?text=Nissan+Sentra',
+                specs: {
+                    engine: '2.0L Aspirado Gasolina',
+                    power: '151 cv @ 6.000 rpm',
+                    torque: '20,0 kgfm',
+                    transmission: 'Automática XTRONIC CVT',
+                    acceleration: '9,4 s (0-100 km/h)',
+                    topSpeed: '200 km/h',
+                    fuel: 'Gasolina (11,0 km/l cidade)',
+                    weight: '1.405 kg'
+                }
+            },
+            {
+                id: 'chery-tiggo-7-sport',
+                brand: 'Caoa Chery',
+                model: 'Tiggo 7 Sport 1.5 Turbo',
+                year: 2024,
+                category: 'SUV Médio',
+                plate: 'TGG7S24',
+                priceAvg: 139990,
+                priceMin: 132000,
+                priceMax: 147000,
+                priceTrend: '+3.8%',
+                tracker: { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: 'https://placehold.co/600x400/1a1a2e/facc15?text=Tiggo+7+Sport',
+                specs: {
+                    engine: '1.5L Turbo Flex',
+                    power: '150 cv (E) / 147 cv (G)',
+                    torque: '21,4 kgfm',
+                    transmission: 'Automática CVT (9 marchas)',
+                    acceleration: '10,7 s (0-100 km/h)',
+                    topSpeed: '180 km/h',
+                    fuel: 'Flex (11,1 km/l cidade - G)',
+                    weight: '1.466 kg'
+                }
+            },
+            {
+                id: 'vw-jetta-gli',
+                brand: 'Volkswagen',
+                model: 'Jetta GLI 350 TSI',
+                year: 2024,
+                category: 'Sedã Esportivo',
+                plate: 'JTT3G24',
+                priceAvg: 245390,
+                priceMin: 232000,
+                priceMax: 259000,
+                priceTrend: '+1.7%',
+                tracker: { active: true, type: 'Bloqueador GSM Oculto', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/18181b/f43f5e?text=VW+Jetta+GLI',
+                specs: {
+                    engine: '2.0L EA888 Turbo Gasolina',
+                    power: '231 cv @ 5.000 rpm',
+                    torque: '35,7 kgfm',
+                    transmission: 'DSG 7 marchas',
+                    acceleration: '6,7 s (0-100 km/h)',
+                    topSpeed: '249 km/h',
+                    fuel: 'Gasolina (9,9 km/l cidade)',
+                    weight: '1.476 kg'
+                }
+            },
+            {
+                id: 'audi-a3-sline',
+                brand: 'Audi',
+                model: 'A3 Sedan S-Line 2.0 TFSI',
+                year: 2024,
+                category: 'Sedã Premium',
+                plate: 'AUD3S24',
+                priceAvg: 284990,
+                priceMin: 268000,
+                priceMax: 299000,
+                priceTrend: '+0.9%',
+                tracker: { active: true, type: 'Satélite / Telemetria Ativa', risk: 'ALTO' },
+                image: 'https://placehold.co/600x400/0c4a6e/00F0FF?text=Audi+A3+S-Line',
+                specs: {
+                    engine: '2.0L TFSI MHEV Gasolina',
+                    power: '204 cv @ 4.500 rpm',
+                    torque: '30,6 kgfm',
+                    transmission: 'S-Tronic 7 marchas',
+                    acceleration: '7,4 s (0-100 km/h)',
+                    topSpeed: '248 km/h',
+                    fuel: 'Gasolina (11,1 km/l cidade)',
+                    weight: '1.430 kg'
+                }
+            }
+        ];
+
+        /* =========================================================
+           2. ESTADO DA APLICAÇÃO
+           ========================================================= */
+        let soundEnabled = true;
+        let cameraStream = null;
+        let currentFacingMode = 'environment';
+        let isScanning = false;
+        let selectedVehicle = null;
+        let scanHistory = JSON.parse(localStorage.getItem('waink_history') || '[]');
+        let audioCtx = null;
+
+        /* =========================================================
+           3. EFEITOS SONOROS (Web Audio API - sem URLs externas)
+           ========================================================= */
+        function playTone(freq = 660, duration = 0.08, type = 'sine', vol = 0.06) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // Silencia se áudio não for suportado
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('icon-sound');
+            icon.className = soundEnabled ? 'ph-fill ph-speaker-high text-base' : 'ph-fill ph-speaker-slash text-base text-rose-400';
+            showToast(soundEnabled ? 'Efeitos sonoros ativados' : 'Som silenciado');
+        }
+
+        /* =========================================================
+           4. NOTIFICAÇÕES (Toast) & UTILITÁRIOS
+           ========================================================= */
+        function showToast(msg, icon = 'ph-info', color = 'text-vice-cyan') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+            toastMsg.textContent = msg;
+            toastIcon.className = `ph-fill ${icon} ${color} text-sm`;
+            toast.classList.remove('opacity-0', 'translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-3');
+            }, 2600);
+        }
+
+        function formatBRL(value) {
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+                maximumFractionDigits: 0
+            }).format(value);
+        }
+
+        /* =========================================================
+           5. NAVEGAÇÃO ENTRE ABAS
+           ========================================================= */
+        function switchTab(tab) {
+            playTone(520, 0.05, 'triangle', 0.04);
+            ['scanner', 'catalog', 'history'].forEach(t => {
+                const section = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    section.classList.remove('hidden');
+                    section.classList.add('flex');
+                    btn.classList.add('text-vice-cyan');
+                    btn.classList.remove('text-slate-400');
+                } else {
+                    section.classList.add('hidden');
+                    section.classList.remove('flex');
+                    btn.classList.remove('text-vice-cyan');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            if (tab === 'catalog') renderCatalog();
+            if (tab === 'history') renderHistory();
+        }
+
+        /* =========================================================
+           6. CÂMERA & UPLOAD DE IMAGEM
+           ========================================================= */
+        async function toggleCamera() {
+            const video = document.getElementById('camera-video');
+            const previewImg = document.getElementById('preview-image');
+            const placeholder = document.getElementById('viewport-placeholder');
+            const switchBtn = document.getElementById('btn-switch-cam');
+            const resumeBtn = document.getElementById('btn-resume-live');
+            const label = document.getElementById('btn-camera-label');
+
+            if (cameraStream) {
+                stopCameraStream();
+                placeholder.classList.remove('hidden');
+                showToast('Câmera encerrada');
+                return;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Câmera não suportada neste navegador ou ambiente (use HTTPS).', 'ph-warning', 'text-amber-400');
+                return;
+            }
+
+            try {
+                try {
+                    cameraStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: currentFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                        audio: false
+                    });
+                } catch (e) {
+                    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                }
+
+                video.srcObject = cameraStream;
+                video.setAttribute('playsinline', 'true');
+                video.setAttribute('webkit-playsinline', 'true');
+                await video.play();
+
+                previewImg.classList.add('hidden');
+                placeholder.classList.add('hidden');
+                if (resumeBtn) resumeBtn.classList.add('hidden');
+                video.classList.remove('hidden');
+                switchBtn.classList.remove('hidden');
+                label.textContent = 'Fechar Câmera';
+                selectedVehicle = null;
+                showToast('Câmera ao vivo ativada!', 'ph-camera', 'text-emerald-400');
+            } catch (err) {
+                showToast('Permissão de câmera negada ou indisponível.', 'ph-warning', 'text-rose-400');
+            }
+        }
+
+        function stopCameraStream() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            const video = document.getElementById('camera-video');
+            const switchBtn = document.getElementById('btn-switch-cam');
+            const resumeBtn = document.getElementById('btn-resume-live');
+            const label = document.getElementById('btn-camera-label');
+            video.srcObject = null;
+            video.classList.add('hidden');
+            switchBtn.classList.add('hidden');
+            if (resumeBtn) resumeBtn.classList.add('hidden');
+            label.textContent = 'Abrir Câmera';
+        }
+
+        function resumeLiveCamera() {
+            const previewImg = document.getElementById('preview-image');
+            const video = document.getElementById('camera-video');
+            const resumeBtn = document.getElementById('btn-resume-live');
+            const resultContainer = document.getElementById('scan-result-container');
+            selectedVehicle = null;
+            previewImg.classList.add('hidden');
+            if (resumeBtn) resumeBtn.classList.add('hidden');
+            if (resultContainer) resultContainer.classList.add('hidden');
+            if (cameraStream) {
+                video.classList.remove('hidden');
+                video.play().catch(() => {});
+                showToast('Câmera ao vivo pronta para novo scan!', 'ph-camera', 'text-emerald-400');
+            } else {
+                toggleCamera();
+            }
+        }
+
+        async function switchCameraFacing() {
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            if (cameraStream) {
+                stopCameraStream();
+                await toggleCamera();
+            }
+        }
+
+        function captureVideoFrame() {
+            const video = document.getElementById('camera-video');
+            const canvas = document.getElementById('capture-canvas');
+            if (!cameraStream || !video.videoWidth || !video.videoHeight) return null;
+            const maxDim = 1024;
+            const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', 0.8);
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                if (cameraStream) stopCameraStream();
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.getElementById('capture-canvas');
+                    const maxDim = 1024;
+                    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.8);
+
+                    const previewImg = document.getElementById('preview-image');
+                    const placeholder = document.getElementById('viewport-placeholder');
+                    previewImg.src = compressed;
+                    previewImg.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                    selectedVehicle = null;
+                    showToast('Imagem carregada. Toque em ESCANEAR.', 'ph-check-circle', 'text-emerald-400');
+                    playTone(680, 0.06, 'sine', 0.05);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* =========================================================
+           7. LÓGICA DO SCANNER & EXIBIÇÃO DE RESULTADO
+           ========================================================= */
+        async function identifyVehicleWithAI(base64DataUrl) {
+            const matches = base64DataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+            if (!matches) throw new Error('INVALID_IMAGE');
+            const mimeType = matches[1];
+            const base64Image = matches[2];
+
+            // Chama a Netlify Function segura (sem expor a chave da API no navegador)
+            const response = await fetch('/.netlify/functions/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mimeType, base64Image })
+            });
+
+            if (!response.ok) {
+                let errMsg = `HTTP_${response.status}`;
+                try {
+                    const errData = await response.json();
+                    if (errData && errData.error) errMsg = errData.error;
+                } catch (_) {
+                    if (response.status === 404) {
+                        errMsg = 'Função analyze não encontrada (404).';
+                    }
+                }
+                throw new Error(errMsg);
+            }
+
+            const parsed = await response.json();
+
+            // Gera status de rastreador consistente com a marca/modelo para manter o estilo GTA 6
+            const hash = `${parsed.brand}-${parsed.model}`.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+            const hasTracker = parsed.brand !== 'Não identificado' && (hash % 3 === 0);
+
+            return {
+                id: `ai-${parsed.brand}-${parsed.model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                brand: parsed.brand,
+                model: parsed.model,
+                year: parsed.year || 2024,
+                category: parsed.category || 'Veículo',
+                plate: parsed.plate || 'SEM-PLACA',
+                priceAvg: parsed.priceAvg || 0,
+                priceMin: parsed.priceMin || 0,
+                priceMax: parsed.priceMax || 0,
+                priceTrend: parsed.priceTrend || '0.0%',
+                tracker: hasTracker
+                    ? { active: true, type: 'Satélite / Telemetria Ativa', risk: 'ALTO' }
+                    : { active: false, type: 'Nenhum sinal detectado', risk: 'BAIXO' },
+                image: base64DataUrl,
+                specs: parsed.specs
+            };
+        }
+
+        async function startScan(forcedVehicle = null) {
+            if (isScanning) return;
+            isScanning = true;
+
+            const laser = document.getElementById('scan-laser');
+            const statusBar = document.getElementById('scan-status-bar');
+            const statusText = document.getElementById('scan-status-text');
+            const progressText = document.getElementById('scan-progress-text');
+            const resultContainer = document.getElementById('scan-result-container');
+            const previewImg = document.getElementById('preview-image');
+            const placeholder = document.getElementById('viewport-placeholder');
+
+            // Modo simulação / catálogo / busca manual
+            if (forcedVehicle || selectedVehicle) {
+                const targetVehicle = forcedVehicle || selectedVehicle;
+                previewImg.src = targetVehicle.image;
+                previewImg.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+
+                resultContainer.classList.add('hidden');
+                laser.classList.remove('hidden');
+                statusBar.classList.remove('hidden');
+
+                const steps = [
+                    { p: 25, t: 'Carregando dados da base...' },
+                    { p: 55, t: 'Varrendo frequências RF/GPS...' },
+                    { p: 85, t: 'Consultando ficha técnica...' },
+                    { p: 100, t: 'Calculando preço médio de mercado...' }
+                ];
+
+                let stepIdx = 0;
+                playTone(440, 0.06, 'square', 0.03);
+                const interval = setInterval(() => {
+                    const current = steps[stepIdx];
+                    statusText.textContent = current.t;
+                    progressText.textContent = `${current.p}%`;
+                    playTone(500 + stepIdx * 120, 0.06, 'sine', 0.04);
+                    stepIdx++;
+
+                    if (stepIdx >= steps.length) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            laser.classList.add('hidden');
+                            statusBar.classList.add('hidden');
+                            isScanning = false;
+                            renderResultCard(targetVehicle);
+                            saveToHistory(targetVehicle);
+                            playTone(targetVehicle.tracker.active ? 320 : 880, 0.14, 'triangle', 0.07);
+                        }, 260);
+                    }
+                }, 380);
+                return;
+            }
+
+            // Captura da imagem real (câmera ao vivo ou foto enviada)
+            let imageToAnalyze = null;
+            if (cameraStream) {
+                imageToAnalyze = captureVideoFrame();
+                if (imageToAnalyze) {
+                    previewImg.src = imageToAnalyze;
+                    previewImg.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                    const resumeBtn = document.getElementById('btn-resume-live');
+                    if (resumeBtn) resumeBtn.classList.remove('hidden');
+                }
+            } else if (previewImg.getAttribute('src') && previewImg.src.startsWith('data:image/')) {
+                imageToAnalyze = previewImg.src;
+            }
+
+            if (!imageToAnalyze) {
+                isScanning = false;
+                showToast('Abra a câmera ou envie uma foto do veículo primeiro!', 'ph-warning', 'text-amber-400');
+                return;
+            }
+
+            resultContainer.classList.add('hidden');
+            laser.classList.remove('hidden');
+            statusBar.classList.remove('hidden');
+            statusText.textContent = 'Identificando veículo pela imagem (IA)...';
+            progressText.textContent = '40%';
+            playTone(440, 0.06, 'square', 0.03);
+
+            try {
+                const identified = await identifyVehicleWithAI(imageToAnalyze);
+                statusText.textContent = 'Varrendo sinais RF/GPS e ficha técnica...';
+                progressText.textContent = '100%';
+
+                setTimeout(() => {
+                    laser.classList.add('hidden');
+                    statusBar.classList.add('hidden');
+                    isScanning = false;
+
+                    if (identified.brand === 'Não identificado') {
+                        showToast('Não foi possível reconhecer um carro nessa foto.', 'ph-warning', 'text-amber-400');
+                        playTone(280, 0.15, 'sawtooth', 0.05);
+                    } else {
+                        renderResultCard(identified);
+                        saveToHistory(identified);
+                        playTone(identified.tracker.active ? 320 : 880, 0.14, 'triangle', 0.07);
+                        showToast(`Identificado: ${identified.brand} ${identified.model}`, 'ph-check-circle', 'text-emerald-400');
+                    }
+                }, 300);
+            } catch (err) {
+                laser.classList.add('hidden');
+                statusBar.classList.add('hidden');
+                isScanning = false;
+                const msg = err && err.message ? err.message : 'Erro ao analisar a imagem. Tente novamente.';
+                showToast(msg, 'ph-x-circle', 'text-rose-400');
+                playTone(250, 0.15, 'sawtooth', 0.05);
+            }
+        }
+
+        function searchManual() {
+            const query = document.getElementById('manual-input').value.trim().toLowerCase();
+            if (!query) {
+                showToast('Digite uma placa ou nome de modelo.', 'ph-warning', 'text-amber-400');
+                return;
+            }
+            const found = VEHICLES_DB.find(v =>
+                v.plate.toLowerCase().includes(query) ||
+                v.model.toLowerCase().includes(query) ||
+                v.brand.toLowerCase().includes(query)
+            );
+            if (!found) {
+                showToast('Veículo não encontrado na base local.', 'ph-x-circle', 'text-rose-400');
+                return;
+            }
+            switchTab('scanner');
+            startScan(found);
+        }
+
+        function renderResultCard(v) {
+            const container = document.getElementById('scan-result-container');
+            const isTracked = v.tracker.active;
+            const statusBg = isTracked
+                ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+            const statusIcon = isTracked ? 'ph-warning-octagon text-rose-400' : 'ph-shield-check text-emerald-400';
+            const statusTitle = isTracked ? 'RASTREADOR ATIVO DETECTADO' : 'LIMPO — SEM RASTREADOR';
+
+            const trendColor = v.priceTrend.startsWith('+') ? 'text-emerald-400' : 'text-rose-400';
+
+            container.innerHTML = `
+                <div class="rounded-3xl bg-vice-card border border-white/10 overflow-hidden shadow-2xl">
+                    <!-- Cabeçalho do Veículo -->
+                    <div class="p-4 border-b border-white/5 flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-mono text-vice-cyan uppercase">${v.category}</span>
+                                <span class="px-2 py-0.5 rounded-md bg-black/50 border border-white/10 text-[10px] font-mono text-white tracking-widest">${v.plate}</span>
+                            </div>
+                            <h3 class="text-xl font-extrabold text-white leading-tight">${v.brand} ${v.model}</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Ano/Modelo ${v.year}</p>
+                        </div>
+                    </div>
+
+                    <!-- Alerta de Rastreador (estilo WAiNK) -->
+                    <div class="mx-4 mt-4 p-3 rounded-2xl border ${statusBg} flex items-center gap-3">
+                        <i class="ph-fill ${statusIcon} text-2xl shrink-0"></i>
+                        <div>
+                            <p class="text-xs font-extrabold tracking-wide">${statusTitle}</p>
+                            <p class="text-[11px] opacity-85 font-mono">${v.tracker.type} • Risco: ${v.tracker.risk}</p>
+                        </div>
+                    </div>
+
+                    <!-- Preço Médio de Mercado -->
+                    <div class="p-4">
+                        <div class="p-3.5 rounded-2xl bg-black/40 border border-white/5">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Preço Médio de Mercado</span>
+                                <span class="text-[11px] font-mono font-bold ${trendColor}">${v.priceTrend} (30d)</span>
+                            </div>
+                            <p class="text-2xl font-extrabold text-white font-mono">${formatBRL(v.priceAvg)}</p>
+                            <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2 pt-2 border-t border-white/5 font-mono">
+                                <span>Mín: <strong class="text-slate-200">${formatBRL(v.priceMin)}</strong></span>
+                                <span>Máx: <strong class="text-slate-200">${formatBRL(v.priceMax)}</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ficha Técnica -->
+                    <div class="px-4 pb-4">
+                        <h4 class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                            <i class="ph-bold ph-wrench text-vice-cyan"></i> Ficha Técnica Completa
+                        </h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            ${renderSpecTile('Motor', v.specs.engine, 'ph-engine')}
+                            ${renderSpecTile('Potência', v.specs.power, 'ph-lightning')}
+                            ${renderSpecTile('Torque', v.specs.torque, 'ph-gauge')}
+                            ${renderSpecTile('0 a 100 km/h', v.specs.acceleration, 'ph-timer')}
+                            ${renderSpecTile('Vel. Máxima', v.specs.topSpeed, 'ph-speedometer')}
+                            ${renderSpecTile('Câmbio', v.specs.transmission, 'ph-gear')}
+                            ${renderSpecTile('Consumo', v.specs.fuel, 'ph-gas-pump')}
+                            ${renderSpecTile('Peso', v.specs.weight, 'ph-barbell')}
+                        </div>
+                        <button onclick="resumeLiveCamera()" class="mt-4 w-full py-3 rounded-2xl bg-vice-cyan/15 hover:bg-vice-cyan/25 border border-vice-cyan/40 text-vice-cyan text-xs font-bold tracking-wide flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                            <i class="ph-bold ph-camera text-base"></i>
+                            <span>ESCANEAR NOVO VEÍCULO</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            container.classList.remove('hidden');
+            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function renderSpecTile(label, value, icon) {
+            return `
+                <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/5">
+                    <div class="flex items-center gap-1 text-[10px] text-slate-400 mb-0.5">
+                        <i class="ph-bold ${icon} text-vice-pink"></i>
+                        <span>${label}</span>
+                    </div>
+                    <p class="text-xs font-semibold text-slate-100 leading-snug">${value}</p>
+                </div>
+            `;
+        }
+
+        /* =========================================================
+           8. SIMULAÇÃO RÁPIDA, CATÁLOGO E HISTÓRICO
+           ========================================================= */
+        function renderQuickPresets() {
+            const container = document.getElementById('quick-presets');
+            container.innerHTML = VEHICLES_DB.slice(0, 4).map(v => `
+                <button onclick="selectPreset('${v.id}')" class="shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl bg-vice-card hover:bg-white/10 border border-white/10 text-left transition active:scale-95">
+                    <span class="w-2 h-2 rounded-full ${v.tracker.active ? 'bg-rose-400' : 'bg-emerald-400'}"></span>
+                    <div>
+                        <p class="text-xs font-bold text-white leading-none">${v.brand}</p>
+                        <p class="text-[10px] text-slate-400 mt-0.5">${v.model.split(' ')[0]}</p>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function selectPreset(id) {
+            const v = VEHICLES_DB.find(item => item.id === id);
+            if (v) startScan(v);
+        }
+
+        function renderCatalog() {
+            const q = (document.getElementById('catalog-search')?.value || '').toLowerCase();
+            const list = document.getElementById('catalog-list');
+            const filtered = VEHICLES_DB.filter(v =>
+                `${v.brand} ${v.model} ${v.category}`.toLowerCase().includes(q)
+            );
+            document.getElementById('catalog-count').textContent = `${filtered.length} modelos`;
+
+            list.innerHTML = filtered.map(v => `
+                <button onclick="openFromList('${v.id}')" class="w-full text-left p-3.5 rounded-2xl bg-vice-card hover:bg-white/[0.06] border border-white/5 flex items-center justify-between gap-3 transition active:scale-[0.99]">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <span class="w-1.5 h-1.5 rounded-full ${v.tracker.active ? 'bg-rose-400' : 'bg-emerald-400'}"></span>
+                            <span class="text-[10px] font-mono text-slate-400 uppercase">${v.category} • ${v.year}</span>
+                        </div>
+                        <p class="text-sm font-bold text-white truncate">${v.brand} ${v.model}</p>
+                        <p class="text-[11px] font-mono text-vice-cyan mt-0.5">${formatBRL(v.priceAvg)}</p>
+                    </div>
+                    <i class="ph-bold ph-caret-right text-slate-500"></i>
+                </button>
+            `).join('') || `<p class="text-center text-xs text-slate-500 py-8">Nenhum modelo encontrado.</p>`;
+        }
+
+        function saveToHistory(v) {
+            const entry = {
+                id: v.id,
+                brand: v.brand,
+                model: v.model,
+                plate: v.plate,
+                priceAvg: v.priceAvg,
+                tracked: v.tracker.active,
+                time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            };
+            scanHistory = [entry, ...scanHistory.filter(item => item.id !== v.id)].slice(0, 15);
+            localStorage.setItem('waink_history', JSON.stringify(scanHistory));
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (!scanHistory.length) {
+                list.innerHTML = `
+                    <div class="text-center py-12 text-slate-500">
+                        <i class="ph-duotone ph-clock-counter-clockwise text-4xl mb-2"></i>
+                        <p class="text-xs">Nenhum scan realizado ainda.</p>
+                    </div>`;
+                return;
+            }
+            list.innerHTML = scanHistory.map(h => `
+                <button onclick="openFromList('${h.id}')" class="w-full text-left p-3 rounded-2xl bg-vice-card hover:bg-white/[0.06] border border-white/5 flex items-center justify-between transition">
+                    <div>
+                        <p class="text-sm font-bold text-white">${h.brand} ${h.model}</p>
+                        <p class="text-[11px] font-mono text-slate-400">${h.plate} • ${h.time}</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${h.tracked ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">
+                            ${h.tracked ? 'RASTREADOR' : 'LIMPO'}
+                        </span>
+                        <p class="text-[11px] font-mono text-slate-300 mt-1">${formatBRL(h.priceAvg)}</p>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function clearHistory() {
+            scanHistory = [];
+            localStorage.removeItem('waink_history');
+            renderHistory();
+            showToast('Histórico limpo com sucesso');
+        }
+
+        function openFromList(id) {
+            const v = VEHICLES_DB.find(item => item.id === id);
+            if (!v) return;
+            switchTab('scanner');
+            startScan(v);
+        }
+
+        // Inicialização
+        window.addEventListener('DOMContentLoaded', () => {
+            renderQuickPresets();
+            renderCatalog();
+            renderHistory();
+            runSplashScreen();
+        });
+
+        function runSplashScreen() {
+            const splash = document.getElementById('splash-screen');
+            const bar = document.getElementById('splash-progress-bar');
+            const status = document.getElementById('splash-status-text');
+            if (!splash || !bar || !status) return;
+
+            const steps = [
+                { p: 30, t: 'Carregando base de veículos...' },
+                { p: 68, t: 'Calibrando scanner óptico...' },
+                { p: 100, t: 'Sistema pronto!' }
+            ];
+
+            let i = 0;
+            const timer = setInterval(() => {
+                bar.style.width = `${steps[i].p}%`;
+                status.textContent = steps[i].t;
+                i++;
+                if (i >= steps.length) {
+                    clearInterval(timer);
+                    setTimeout(() => {
+                        splash.classList.add('opacity-0', 'pointer-events-none');
+                        setTimeout(() => splash.classList.add('hidden'), 500);
+                    }, 350);
+                }
+            }, 520);
+        }
+    </script>
+</body>
+</html>
