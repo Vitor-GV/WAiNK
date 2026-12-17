@@ -2003,7 +2003,28 @@
             `).join('') || `<p class="text-center text-xs text-slate-500 py-8">Nenhum modelo encontrado.</p>`;
         }
 
-        function saveToHistory(v) {
+        function createThumbnail(imageSrc, maxWidth = 240, quality = 0.65) {
+            return new Promise((resolve) => {
+                if (!imageSrc || !imageSrc.startsWith('data:image/')) {
+                    resolve(imageSrc || '');
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const scale = Math.min(1, maxWidth / img.width);
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(imageSrc);
+                img.src = imageSrc;
+            });
+        }
+
+        async function saveToHistory(v) {
+            const thumb = await createThumbnail(v.image);
             const entry = {
                 id: v.id,
                 brand: v.brand,
@@ -2011,10 +2032,18 @@
                 plate: v.plate,
                 priceAvg: v.priceAvg,
                 tracked: v.tracker.active,
+                image: thumb,
+                vehicleData: { ...v, image: thumb },
                 time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
             };
             scanHistory = [entry, ...scanHistory.filter(item => item.id !== v.id)].slice(0, 15);
-            localStorage.setItem('waink_history', JSON.stringify(scanHistory));
+            try {
+                localStorage.setItem('waink_history', JSON.stringify(scanHistory));
+            } catch (e) {
+                // Caso o armazenamento esteja cheio, mantém apenas os 8 mais recentes
+                scanHistory = scanHistory.slice(0, 8);
+                try { localStorage.setItem('waink_history', JSON.stringify(scanHistory)); } catch (_) {}
+            }
         }
 
         function renderHistory() {
@@ -2027,13 +2056,19 @@
                     </div>`;
                 return;
             }
-            list.innerHTML = scanHistory.map(h => `
-                <button onclick="openFromList('${h.id}')" class="w-full text-left p-3 rounded-2xl bg-vice-card hover:bg-white/[0.06] border border-white/5 flex items-center justify-between transition">
-                    <div>
-                        <p class="text-sm font-bold text-white">${h.brand} ${h.model}</p>
-                        <p class="text-[11px] font-mono text-slate-400">${h.plate} • ${h.time}</p>
+            list.innerHTML = scanHistory.map((h, idx) => `
+                <button onclick="openFromHistory(${idx})" class="w-full text-left p-2.5 rounded-2xl bg-vice-card hover:bg-white/[0.06] border border-white/5 flex items-center justify-between gap-3 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${h.image
+                            ? `<img src="${h.image}" alt="${h.model}" class="w-14 h-12 rounded-xl object-cover border border-white/10 shrink-0" />`
+                            : `<div class="w-14 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0"><i class="ph-duotone ph-car text-xl text-slate-500"></i></div>`
+                        }
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-white truncate">${h.brand} ${h.model}</p>
+                            <p class="text-[11px] font-mono text-slate-400">${h.plate} • ${h.time}</p>
+                        </div>
                     </div>
-                    <div class="text-right">
+                    <div class="text-right shrink-0">
                         <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${h.tracked ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">
                             ${h.tracked ? 'RASTREADOR' : 'LIMPO'}
                         </span>
@@ -2041,6 +2076,22 @@
                     </div>
                 </button>
             `).join('');
+        }
+
+        function openFromHistory(index) {
+            const h = scanHistory[index];
+            if (!h) return;
+            const v = h.vehicleData || VEHICLES_DB.find(item => item.id === h.id);
+            if (!v) return;
+            switchTab('scanner');
+            const previewImg = document.getElementById('preview-image');
+            const placeholder = document.getElementById('viewport-placeholder');
+            if (cameraStream) stopCameraStream();
+            previewImg.src = v.image;
+            previewImg.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+            renderResultCard(v);
+            playTone(680, 0.06, 'sine', 0.05);
         }
 
         function clearHistory() {
