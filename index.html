@@ -1819,7 +1819,7 @@
                     isScanning = false;
 
                     if (identified.brand === 'Não identificado') {
-                        showToast('Não foi possível reconhecer um carro nessa foto.', 'ph-warning', 'text-amber-400');
+                        showToast('Não foi possível reconhecer um carro ou moto nessa foto.', 'ph-warning', 'text-amber-400');
                         playTone(280, 0.15, 'sawtooth', 0.05);
                     } else {
                         renderResultCard(identified);
