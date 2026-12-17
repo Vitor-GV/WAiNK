@@ -233,22 +233,6 @@
                     <span>ESCANEAR VEÍCULO</span>
                 </button>
 
-                <!-- Busca Manual -->
-                <div class="flex gap-2">
-                    <input id="manual-input" type="text" placeholder="Buscar por placa, marca ou modelo..." onkeydown="if(event.key==='Enter') searchManual()" class="flex-1 px-3.5 py-2.5 rounded-xl bg-vice-card border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-vice-cyan/60" />
-                    <button onclick="searchManual()" class="px-4 py-2.5 rounded-xl bg-vice-cyan/15 hover:bg-vice-cyan/25 border border-vice-cyan/40 text-vice-cyan text-xs font-bold transition active:scale-95">
-                        <i class="ph-bold ph-magnifying-glass text-base"></i>
-                    </button>
-                </div>
-
-                <!-- Simulação Rápida -->
-                <div>
-                    <p class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">Simulação Rápida</p>
-                    <div id="quick-presets" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                        <!-- Gerado via JS -->
-                    </div>
-                </div>
-
                 <!-- Container do Resultado do Scan -->
                 <div id="scan-result-container" class="hidden animate-fade-up pb-4"></div>
             </section>
@@ -280,7 +264,7 @@
         <!-- Barra de Navegação Inferior -->
         <nav class="z-30 bg-vice-dark/90 backdrop-blur-lg border-t border-white/5 px-6 pt-3 pb-14 flex items-center justify-between shrink-0">
             <button onclick="switchTab('scanner')" id="nav-scanner" class="nav-btn flex flex-col items-center gap-1 text-vice-cyan transition">
-                <i class="ph-fill ph-radar text-xl"></i>
+                <i class="ph-bold ph-scan text-xl"></i>
                 <span class="text-[10px] font-semibold">Scanner</span>
             </button>
             <button onclick="switchTab('catalog')" id="nav-catalog" class="nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white transition">
@@ -1753,7 +1737,7 @@
             const previewImg = document.getElementById('preview-image');
             const placeholder = document.getElementById('viewport-placeholder');
 
-            // Modo simulação / catálogo / busca manual
+            // Modo simulação / catálogo
             if (forcedVehicle || selectedVehicle) {
                 const targetVehicle = forcedVehicle || selectedVehicle;
                 previewImg.src = targetVehicle.image;
@@ -1853,25 +1837,6 @@
             }
         }
 
-        function searchManual() {
-            const query = document.getElementById('manual-input').value.trim().toLowerCase();
-            if (!query) {
-                showToast('Digite uma placa ou nome de modelo.', 'ph-warning', 'text-amber-400');
-                return;
-            }
-            const found = VEHICLES_DB.find(v =>
-                v.plate.toLowerCase().includes(query) ||
-                v.model.toLowerCase().includes(query) ||
-                v.brand.toLowerCase().includes(query)
-            );
-            if (!found) {
-                showToast('Veículo não encontrado na base local.', 'ph-x-circle', 'text-rose-400');
-                return;
-            }
-            switchTab('scanner');
-            startScan(found);
-        }
-
         function renderResultCard(v) {
             const container = document.getElementById('scan-result-container');
             const isTracked = v.tracker.active;
@@ -1960,26 +1925,8 @@
         }
 
         /* =========================================================
-           8. SIMULAÇÃO RÁPIDA, CATÁLOGO E HISTÓRICO
+           8. CATÁLOGO E HISTÓRICO
            ========================================================= */
-        function renderQuickPresets() {
-            const container = document.getElementById('quick-presets');
-            container.innerHTML = VEHICLES_DB.slice(0, 4).map(v => `
-                <button onclick="selectPreset('${v.id}')" class="shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl bg-vice-card hover:bg-white/10 border border-white/10 text-left transition active:scale-95">
-                    <span class="w-2 h-2 rounded-full ${v.tracker.active ? 'bg-rose-400' : 'bg-emerald-400'}"></span>
-                    <div>
-                        <p class="text-xs font-bold text-white leading-none">${v.brand}</p>
-                        <p class="text-[10px] text-slate-400 mt-0.5">${v.model.split(' ')[0]}</p>
-                    </div>
-                </button>
-            `).join('');
-        }
-
-        function selectPreset(id) {
-            const v = VEHICLES_DB.find(item => item.id === id);
-            if (v) startScan(v);
-        }
-
         function renderCatalog() {
             const q = (document.getElementById('catalog-search')?.value || '').toLowerCase();
             const list = document.getElementById('catalog-list');
@@ -2124,7 +2071,6 @@
 
         // Inicialização
         window.addEventListener('DOMContentLoaded', () => {
-            renderQuickPresets();
             renderCatalog();
             renderHistory();
             runSplashScreen();
