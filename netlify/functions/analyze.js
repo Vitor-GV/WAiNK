@@ -1,4 +1,3 @@
-```javascript
 /**
  * Netlify Function: analyze.js
  * Recebe a imagem em base64 do frontend (WAiNK), consulta a API do Gemini
@@ -117,10 +116,11 @@ exports.handler = async (event) => {
         const result = await response.json();
         const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (!text) {
+            const finishReason = result?.candidates?.[0]?.finishReason || result?.promptFeedback?.blockReason || 'DESCONHECIDO';
             return {
                 statusCode: 502,
                 headers,
-                body: JSON.stringify({ error: 'Resposta vazia da IA.' })
+                body: JSON.stringify({ error: `Resposta vazia da IA (${finishReason}).` })
             };
         }
 
@@ -137,4 +137,3 @@ exports.handler = async (event) => {
         };
     }
 };
-```
