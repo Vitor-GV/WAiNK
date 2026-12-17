@@ -38,7 +38,12 @@ exports.handler = async (event) => {
             };
         }
 
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`;
+        // Lista de modelos em ordem de prioridade (fallback automático em caso de erro 429)
+        const models = [
+            'gemini-3.1-flash-lite',
+            'gemini-3.5-flash-lite',
+            'gemini-2.5-flash-lite'
+        ];
 
         const prompt = isTextLookup
             ? `Você é o sistema automotivo do app WAiNK. Retorne a ficha técnica realista em português e o preço médio de mercado no Brasil (em Reais, números inteiros) para o seguinte veículo: "${query.trim()}". Use exatamente a marca, modelo e ano informados.`
@@ -98,29 +103,32 @@ exports.handler = async (event) => {
             }
         };
 
-        let response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
+        let response = null;
+        let lastErrText = '';
 
-        // Se der 429 (limite por minuto), aguarda 1.5s e tenta mais uma vez
-        if (response.status === 429) {
-            await new Promise((r) => setTimeout(r, 1500));
+        // Tenta cada modelo da lista se o anterior retornar 429 (limite atingido)
+        for (const model of models) {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
             response = await fetch(apiUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
+
+            if (response.status !== 429) {
+                break; // Sucesso ou outro erro diferente de limite
+            }
+
+            lastErrText = await response.text();
         }
 
         if (!response.ok) {
-            const errText = await response.text();
+            const errText = lastErrText || await response.text();
             if (response.status === 429) {
                 return {
                     statusCode: 429,
                     headers,
-                    body: JSON.stringify({ error: 'Limite da API atingido (429). Aguarde 1 minuto e tente novamente.', details: errText })
+                    body: JSON.stringify({ error: 'Limite da API atingido em todos os modelos (429). Aguarde 1 minuto.', details: errText })
                 };
             }
             return {
