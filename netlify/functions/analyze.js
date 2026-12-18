@@ -149,10 +149,30 @@ exports.handler = async (event) => {
             };
         }
 
+        const parsed = JSON.parse(text);
+        parsed.priceSource = 'Estimativa IA';
+
+        // Consulta híbrida: tenta buscar o valor oficial na Tabela FIPE (Parallelum)
+        if (parsed.brand && parsed.brand !== 'Não identificado' && parsed.model) {
+            try {
+                const fipeData = await fetchFipePrice(parsed.brand, parsed.model, parsed.year, parsed.category);
+                if (fipeData && fipeData.price > 0) {
+                    parsed.priceAvg = fipeData.price;
+                    parsed.priceMin = Math.round(fipeData.price * 0.94);
+                    parsed.priceMax = Math.round(fipeData.price * 1.06);
+                    parsed.priceSource = fipeData.referenceMonth
+                        ? `FIPE Oficial • ${fipeData.referenceMonth}`
+                        : 'FIPE Oficial';
+                }
+            } catch (_) {
+                // Se não encontrar ou a API falhar, mantém silenciosamente a estimativa da IA
+            }
+        }
+
         return {
             statusCode: 200,
             headers,
-            body: text
+            body: JSON.stringify(parsed)
         };
     } catch (err) {
         return {
@@ -162,3 +182,93 @@ exports.handler = async (event) => {
         };
     }
 };
+
+/**
+ * Busca o valor oficial na Tabela FIPE (Parallelum API v1) por marca, modelo e ano.
+ * Retorna null se o veículo não constar na FIPE (ex: Bugatti, importados raros) ou em caso de timeout.
+ */
+async function fetchFipePrice(brand, model, year, category = '') {
+    const normalize = (str) => String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+
+    const isMoto = /moto|scooter|trail|naked|sportbike|custom|big\s*trail|motocicleta/.test(normalize(category));
+    const vehicleType = isMoto ? 'motos' : 'carros';
+    const baseUrl = `https://parallelum.com.br/fipe/api/v1/${vehicleType}`;
+
+    const fetchJson = async (url) => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3500);
+        try {
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) return null;
+            return await res.json();
+        } finally {
+            clearTimeout(timeout);
+        }
+    };
+
+    // 1. Buscar marcas e encontrar a correspondente
+    const brands = await fetchJson(`${baseUrl}/marcas`);
+    if (!Array.isArray(brands)) return null;
+
+    const targetBrand = normalize(brand);
+    const brandMatch = brands.find(b => {
+        const bName = normalize(b.nome);
+        return bName === targetBrand || bName.includes(targetBrand) || targetBrand.includes(bName);
+    });
+    if (!brandMatch) return null;
+
+    // 2. Buscar modelos da marca e encontrar o mais próximo
+    const modelsData = await fetchJson(`${baseUrl}/marcas/${brandMatch.codigo}/modelos`);
+    const models = modelsData?.modelos;
+    if (!Array.isArray(models) || !models.length) return null;
+
+    const targetTokens = normalize(model).split(/\s+/).filter(t => t.length > 1);
+    let bestModel = null;
+    let bestScore = 0;
+
+    for (const m of models) {
+        const mName = normalize(m.nome);
+        let score = 0;
+        for (const token of targetTokens) {
+            if (mName.includes(token)) score++;
+        }
+        if (score > bestScore) {
+            bestScore = score;
+            bestModel = m;
+        }
+    }
+
+    if (!bestModel || bestScore === 0) return null;
+
+    // 3. Buscar anos disponíveis do modelo e priorizar o ano identificado
+    const years = await fetchJson(`${baseUrl}/marcas/${brandMatch.codigo}/modelos/${bestModel.codigo}/anos`);
+    if (!Array.isArray(years) || !years.length) return null;
+
+    const targetYear = String(year || '');
+    const yearMatch = years.find(y => y.nome.startsWith(targetYear)) || years[0];
+    if (!yearMatch) return null;
+
+    // 4. Buscar o preço FIPE final
+    const detail = await fetchJson(`${baseUrl}/marcas/${brandMatch.codigo}/modelos/${bestModel.codigo}/anos/${yearMatch.codigo}`);
+    if (!detail || !detail.Valor) return null;
+
+    // Converte "R$ 158.590,00" -> 158590
+    const numericPrice = Math.round(
+        parseFloat(
+            detail.Valor
+                .replace(/[^\d,]/g, '')
+                .replace(',', '.')
+        )
+    );
+
+    if (!numericPrice || Number.isNaN(numericPrice)) return null;
+
+    return {
+        price: numericPrice,
+        referenceMonth: detail.MesReferencia || ''
+    };
+}
